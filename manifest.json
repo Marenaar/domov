@@ -1,0 +1,16 @@
+{
+  "name": "Domov",
+  "short_name": "Domov",
+  "description": "Společný nákupní seznam, kalendář, úkoly a recepty pro domácnost",
+  "lang": "cs",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#edf1ee",
+  "theme_color": "#1f5c4d",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

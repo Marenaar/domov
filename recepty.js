@@ -1,10 +1,24 @@
 /* Doplněk pro Domov: mobilní/tabletový vzhled + záložka Recepty.
-   Načítá se až po hlavním skriptu v index.html (viz řádek před </body>). */
+   Načítá se až po hlavním skriptu v index.html (viz řádek před </body>).
+   Do hlavní aplikace se zapojuje jen přes COLS, TABS, TILES a IC;
+   první vykreslení a synchronizaci spouští index.html po DOMContentLoaded. */
 (function(){
 const nz=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const lines=s=>String(s||'').split('\n').map(x=>x.replace(/^[\s\-–•*·]+/,'').trim()).filter(Boolean);
 const por=n=>n+(n<5?' porce':' porcí');
-const OPEN=new Set();let rid=null,tt;
+const OPEN=new Set();let rid=null,tt,RQ='';
+
+/* „500 g mouky“ → {n:'mouky (500 g)', q:1, base:'mouky'}; „2 vejce“ → {n:'vejce', q:2} */
+const UNITS='ks|kus[uůy]?|g|dkg|kg|ml|dl|l|lží?c[eiy]?|lžičk[ay]|lžiček|čl|pl|hrn(?:ek|ky|ků)|bal(?:ení)?|plát(?:ek|ky|ků)|strouž(?:ek|ky|ků)|špetk[ay]|svaz(?:ek|ky)|konzerv[ay]|plechovk[ay]';
+const QRE=new RegExp('^(\\d+(?:[.,]\\d+)?|\\d+/\\d+|½|¼)\\s*('+UNITS+')?\\.?\\s+(.+)$','i');
+function parseIng(l){
+  const m=l.match(QRE);if(!m)return{n:l,q:1,base:l};
+  const num=m[1],u=(m[2]||'').toLowerCase(),rest=m[3].trim();
+  if((!u||/^(ks|kus)/.test(u))&&/^\d+$/.test(num))return{n:rest,q:Math.max(1,+num),base:rest};
+  return{n:rest+' ('+num+(u?' '+u:'')+')',q:1,base:rest};
+}
+/* hrubé porovnání českých tvarů: mouka/mouky/mouku → „mou“ */
+const stem=s=>nz(s).replace(/\(.*?\)/g,'').replace(/[^a-z0-9 ]/g,' ').trim().split(/\s+/).map(w=>w.length>4?w.slice(0,-2):w.length>3?w.slice(0,-1):w).join(' ');
 
 /* ---------- meta a styly ---------- */
 const vp=document.querySelector('meta[name=viewport]');
@@ -88,16 +102,10 @@ S.recipes=S.recipes||[];
 mkSnap();
 
 /* ---------- navigace a úvod ---------- */
-const IC={home:'🏠',shop:'🛒',cal:'🗓️',tasks:'✅',rec:'🍲',stores:'🏬',set:'⚙️'};
-const r0=window.render;
-window.render=function(){
-  r0();
-  $('#nav').innerHTML=TABS.map(t=>`<button data-a="tab" data-t="${t[0]}" class="${t[0]===tab?'on':''}"${t[0]===tab?' aria-current="page"':''}><span class="ni">${IC[t[0]]||''}</span><span>${t[1]}</span></button>`).join('');
-};
-const h0=TABS[0][2];
-TABS[0][2]=()=>h0().replace('<button class="tile" data-a="tab" data-t="stores">',m=>
-  `<button class="tile" data-a="tab" data-t="rec"><span class="ic">🍲</span><span><strong>Recepty</strong><small>${S.recipes.length?S.recipes.length+' uloženo':'Zatím žádné'}</small></span></button>`+m);
-TABS.splice(4,0,['rec','Recepty',recipes]);
+IC.rec='🍲';
+const before=(arr,f,x)=>{const i=arr.findIndex(f);arr.splice(i<0?arr.length:i,0,x)};
+before(TILES,x=>x.t==='stores',{t:'rec',h:'Recepty',sm:()=>S.recipes.length?S.recipes.length+' uloženo':'Zatím žádné'});
+before(TABS,t=>t[0]==='stores',['rec','Recepty',recipes]);
 
 /* ---------- pohled Recepty ---------- */
 function card(r){
@@ -112,8 +120,9 @@ ${/^https?:\/\//i.test(r.u||'')?`<p><a href="${esc(r.u)}" target="_blank" rel="n
 }
 function recipes(){
   const l=[...S.recipes].sort((a,b)=>(b.fav?1:0)-(a.fav?1:0)||a.n.localeCompare(b.n,'cs'));
-  return `<div class="rbar"><input id="rq" type="search" placeholder="Hledat recept nebo surovinu…" autocomplete="off" enterkeyhint="search"><button class="btn" data-a="rnew">+ Nový recept</button></div>`
-    +(l.length?`<div class="cards" id="rl">${l.map(card).join('')}</div>`
+  const q=nz(RQ.trim());
+  return `<div class="rbar"><input id="rq" type="search" placeholder="Hledat recept nebo surovinu…" autocomplete="off" enterkeyhint="search" value="${esc(RQ)}" aria-label="Hledat recept"><button class="btn" data-a="rnew">+ Nový recept</button></div>`
+    +(l.length?`<div class="cards" id="rl">${l.map(card).map((h,k)=>q&&!nz(l[k].n+' '+l[k].ing).includes(q)?h.replace('<details ','<details hidden '):h).join('')}</div>`
     :'<p class="empty">Zatím žádné recepty. Přidejte první a suroviny pak jedním klepnutím pošlete na nákupní seznam.</p>');
 }
 
@@ -142,8 +151,7 @@ $('#rd').addEventListener('close',()=>{
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b)return;
   const a=b.dataset.a,i=b.dataset.i;
-  if(a==='price')$('#dlg').returnValue='';   /* zavření dialogu zpětným gestem už neuloží ceny */
-  else if(a==='rnew')rdlg();
+  if(a==='rnew')rdlg();
   else if(a==='redit')rdlg(S.recipes.find(x=>x.id===i));
   else if(a==='rdel'){if(confirm('Smazat tento recept?')){S.recipes=S.recipes.filter(x=>x.id!==i);OPEN.delete(i);save()}}
   else if(a==='rfav'){const r=S.recipes.find(x=>x.id===i);r.fav=!r.fav;save()}
@@ -151,9 +159,10 @@ document.addEventListener('click',e=>{
     const r=S.recipes.find(x=>x.id===i),L=lines(r.ing);
     const pick=[...b.closest('details').querySelectorAll('input[data-k]:checked')].map(x=>L[+x.dataset.k]).filter(Boolean);
     if(!pick.length){toast('Nic není zaškrtnuto');return}
-    const have=new Set(S.items.filter(x=>!x.done).map(x=>x.n.toLowerCase()));let n=0;
-    pick.forEach(l=>{const k=l.toLowerCase();if(!have.has(k)){have.add(k);S.items.push({id:uid(),n:l,q:1,p:{},done:false});n++}});
-    save();toast(n?'Na nákupní seznam přidáno: '+n:'Vše už na seznamu je');
+    const have=new Set(S.items.filter(x=>!x.done).map(x=>stem(x.n)));let n=0;
+    pick.forEach(l=>{const P=parseIng(l),k=stem(P.base);if(k&&!have.has(k)){have.add(k);S.items.push({id:uid(),n:P.n,q:P.q,p:{},done:false});n++}});
+    if(n)save();
+    toast(n===pick.length?'Na nákupní seznam přidáno: '+n:n?'Přidáno: '+n+', zbytek už na seznamu je':'Vše už na seznamu je');
   }
 });
 document.addEventListener('toggle',e=>{
@@ -161,7 +170,7 @@ document.addEventListener('toggle',e=>{
 },true);
 document.addEventListener('input',e=>{
   if(e.target.id!=='rq')return;
-  const q=nz(e.target.value.trim());
+  RQ=e.target.value;const q=nz(RQ.trim());
   document.querySelectorAll('#rl .rec').forEach(d=>d.hidden=!!q&&!d.dataset.s.includes(q));
 });
 
@@ -175,6 +184,4 @@ document.addEventListener('touchend',e=>{
     const b=document.querySelector('[data-a=mon][data-d="'+(dx<0?1:-1)+'"]');if(b)b.click();
   }
 },{passive:true});
-
-render();
 })();

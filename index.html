@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Domov</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏡</text></svg>">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Domov">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#edf1ee;--card:#fff;--ink:#1c2a28;--mut:#66756f;--pri:#1f5c4d;--onpri:#fff;--acc:#e3a02f;--bad:#b83f34;--line:#d5ddd8;color-scheme:light dark}
@@ -14,6 +18,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 'Bricolage Gr
 header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 14px 0}
 .top{display:flex;justify-content:space-between;align-items:baseline;max-width:760px;margin:auto}
 h1{margin:0;font-size:1.5rem;font-weight:800;letter-spacing:-.02em}
+h1 button{all:unset;cursor:pointer}
+h1 button:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:4px}
 #st{font-size:.8rem;color:var(--mut)}
 nav{display:flex;gap:2px;max-width:760px;margin:6px auto 0;overflow-x:auto}
 nav button{flex:1;background:none;border:0;border-bottom:3px solid transparent;padding:8px 10px;font:inherit;font-weight:600;color:var(--mut);cursor:pointer;white-space:nowrap}
@@ -51,9 +57,9 @@ b.w-a,b.w-b,b.w-ab{display:inline-block;width:6px;height:6px;border-radius:50%}
 .day.sel b{outline:1px solid var(--onpri)}
 .mh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 .mh strong{font-size:1.2rem}
-.tag{font-size:.75rem;padding:1px 8px;border-radius:99px;color:#fff;background:var(--pri)}
+.tag{font-size:.75rem;padding:1px 8px;border-radius:99px;color:var(--onpri);background:var(--pri);white-space:nowrap}
 .tag.w-b{background:var(--acc);color:#1c2a28}
-.tag.w-ab{background:linear-gradient(90deg,var(--pri) 50%,var(--acc) 50%)}
+.tag.w-ab{background:linear-gradient(90deg,var(--pri) 0 7px,var(--acc) 7px 14px,var(--line) 14px);color:var(--ink);padding-left:19px}
 .links{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .links a{display:block;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;color:var(--ink);text-decoration:none;font-weight:600}
 .links a:hover{border-color:var(--pri)}
@@ -80,7 +86,7 @@ dialog .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
 </head>
 <body>
 <header>
-  <div class="top"><h1 data-a="tab" data-t="home" style="cursor:pointer">Domov</h1><span id="st"></span></div>
+  <div class="top"><h1><button data-a="tab" data-t="home">Domov</button></h1><span id="st"></span></div>
   <nav id="nav"></nav>
 </header>
 <main id="main"></main>
@@ -90,6 +96,9 @@ dialog .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9);
+const okUrl=u=>/^https?:\/\//i.test(u||'');
+const href=u=>okUrl(u)?esc(u):'#';
+const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 const p2=n=>String(n).padStart(2,'0');
 const key=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
 const kc=n=>(Math.round(n*100)/100).toLocaleString('cs-CZ')+' Kč';
@@ -100,25 +109,35 @@ const DEF={stores:[
  {id:'penny',n:'Penny',u:'https://www.penny.cz'},{id:'tesco',n:'Tesco',u:'https://nakup.itesco.cz'},
  {id:'rohlik',n:'Rohlík.cz',u:'https://www.rohlik.cz'},{id:'globus',n:'Globus',u:'https://www.globus.cz'}],
  items:[],events:[],tasks:[],names:{a:'Já',b:'Manželka'},updated:0};
-let S,CFG,tab='home',cur=null,timer=null;
+let S,CFG,tab='home',curId=null,timer=null;
 try{S=JSON.parse(localStorage.getItem('domov'))}catch(e){}
 S=S||structuredClone(DEF);
 try{CFG=JSON.parse(localStorage.getItem('domov-cfg'))}catch(e){}
 CFG=CFG||{token:'',gist:''};
 let V={y:new Date().getFullYear(),m:new Date().getMonth(),sel:key(new Date())};
 const COLS=['stores','items','events','tasks'];
-S.del=S.del||{};S.g=S.g||{};
+S.del=S.del||{};S.g=S.g||{};S.names={...DEF.names,...S.names};
 let snap={};
 const sig=r=>JSON.stringify({...r,m:0});
-function mkSnap(){snap={};COLS.forEach(c=>S[c].forEach(r=>snap[r.id]=sig(r)))}
+function mkSnap(){snap={};COLS.forEach(c=>(S[c]=S[c]||[]).forEach(r=>snap[r.id]=sig(r)))}
+/* náhrobky smazaných záznamů se po 90 dnech zahodí */
+const TOMB=90*864e5;
+function prune(D){const lim=Date.now()-TOMB;for(const k in D)if(D[k]<lim)delete D[k];return D}
 function stamp(){
   const n=Date.now(),cur={};
   COLS.forEach(c=>S[c].forEach(r=>{cur[r.id]=1;if(snap[r.id]!==sig(r))r.m=n}));
   for(const id in snap)if(!cur[id])S.del[id]=n;
+  prune(S.del);
   mkSnap();
 }
+/* otisk stavu: liší-li se místní a vzdálený, je potřeba odeslat */
+const fp=X=>JSON.stringify([
+  COLS.map(c=>(X[c]||[]).map(r=>r.id+':'+(r.m||0)).sort()),
+  Object.entries(X.del||{}).map(e=>e.join(':')).sort(),
+  X.names||null,['a','b'].map(o=>((X.g||{})[o]||{}).at||0)]);
 function merge(R){
   const D={...S.del};for(const k in R.del)D[k]=Math.max(D[k]||0,R.del[k]);
+  prune(D);
   COLS.forEach(c=>{
     const m={};[...S[c],...(R[c]||[])].forEach(r=>{if(!m[r.id]||(r.m||0)>(m[r.id].m||0))m[r.id]=r});
     S[c]=Object.values(m).filter(r=>!(D[r.id]&&D[r.id]>=(r.m||0)));
@@ -132,35 +151,52 @@ mkSnap();
 const who=w=>w==='ab'?S.names.a+' + '+S.names.b:S.names[w];
 
 /* ---------- uložení a synchronizace ---------- */
+/* dirty = místní změny, které ještě nejsou v gistu (přežije i zavření aplikace) */
+let dirty=false,rev=0;
+try{dirty=localStorage.getItem('domov-dirty')==='1'}catch(e){}
+function setDirty(v){dirty=v;if(v)rev++;lsSet('domov-dirty',v?'1':'')}
 function persist(touch=true){
-  if(touch){stamp();S.updated=Date.now()}
-  try{localStorage.setItem('domov',JSON.stringify(S))}catch(e){}
+  if(touch){stamp();S.updated=Date.now();setDirty(true)}
+  lsSet('domov',JSON.stringify(S));
 }
-function save(){persist();render();clearTimeout(timer);if(CFG.token)timer=setTimeout(()=>sync(true),1500)}
-function saveCfg(){try{localStorage.setItem('domov-cfg',JSON.stringify(CFG))}catch(e){}}
+function save(){persist();render();clearTimeout(timer);if(CFG.token)timer=setTimeout(()=>sync(),1500)}
+function saveCfg(){lsSet('domov-cfg',JSON.stringify(CFG))}
+/* nepřekreslovat, když uživatel zrovna píše nebo má otevřený dialog */
+const busyUI=()=>document.querySelector('#main input:focus,#main select:focus,#main textarea:focus,dialog[open]');
 function status(t){$('#st').textContent=t}
 async function gh(path,opt={}){
   const r=await fetch('https://api.github.com'+path,{...opt,headers:{Authorization:'Bearer '+CFG.token,Accept:'application/vnd.github+json','Content-Type':'application/json'}});
   if(!r.ok)throw new Error('GitHub '+r.status);return r.json();
 }
+/* vrací true, pokud gist neobsahuje vše, co máme místně (je potřeba odeslat) */
 async function pull(){
-  if(!CFG.token||!CFG.gist)return;
-  const g=await gh('/gists/'+CFG.gist),f=g.files['domov.json'];if(!f)return;
-  let c=f.content;if(f.truncated)c=await(await fetch(f.raw_url)).text();
+  if(!CFG.gist)return true;
+  const g=await gh('/gists/'+CFG.gist),f=g.files['domov.json'];if(!f)return true;
+  let c=f.content;if(f.truncated){const r=await fetch(f.raw_url);if(!r.ok)throw new Error('GitHub '+r.status);c=await r.text()}
   const R=JSON.parse(c),before=JSON.stringify(S);
   merge(R);mkSnap();persist(false);
-  if(JSON.stringify(S)!==before&&!document.querySelector('#main input:focus,#main select:focus')&&!$('#dlg').open)render();
+  if(JSON.stringify(S)!==before&&!busyUI())render();
+  return fp(S)!==fp(R);
 }
 async function push(){
   const body={files:{'domov.json':{content:JSON.stringify(S)}}};
   if(CFG.gist){await gh('/gists/'+CFG.gist,{method:'PATCH',body:JSON.stringify(body)})}
-  else{const g=await gh('/gists',{method:'POST',body:JSON.stringify({description:'Domov – data',public:false,...body})});CFG.gist=g.id;saveCfg();render()}
+  else{const g=await gh('/gists',{method:'POST',body:JSON.stringify({description:'Domov – data',public:false,...body})});CFG.gist=g.id;saveCfg();if(!busyUI())render()}
 }
-async function sync(pushToo){
-  if(!CFG.token){status('Jen v tomto zařízení');return}
-  status('Synchronizuji…');
-  try{await pull();if(pushToo)await push();status('Synchronizováno '+new Date().toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'}))}
-  catch(e){status('Chyba synchronizace: '+e.message)}
+/* jen jedna synchronizace najednou; požadavky během běhu se spojí do jedné další */
+let busy=null,queued=false;
+function sync(){
+  if(!CFG.token){status('Jen v tomto zařízení');return Promise.resolve()}
+  if(busy){queued=true;return busy}
+  busy=(async()=>{
+    status('Synchronizuji…');
+    try{
+      const need=await pull();
+      if(need||dirty){const r=rev;await push();if(r===rev)setDirty(false)}
+      status('Synchronizováno '+new Date().toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'}));
+    }catch(e){status('Chyba synchronizace ('+e.message+')'+(dirty?' – změny se odešlou později':''))}
+  })().finally(()=>{busy=null;if(queued){queued=false;sync()}});
+  return busy;
 }
 
 /* ---------- Google kalendář (jen čtení) ---------- */
@@ -179,8 +215,13 @@ async function gImport(){
     const now=new Date(),a=new Date(now.getFullYear(),now.getMonth()-1,1),b=new Date(now.getFullYear(),now.getMonth()+4,1),out=[];
     const cl=(await g('users/me/calendarList')).items.filter(c=>c.selected);
     for(const c of cl){
-      const j=await g('calendars/'+encodeURIComponent(c.id)+'/events?singleEvents=true&maxResults=250&timeMin='+encodeURIComponent(a.toISOString())+'&timeMax='+encodeURIComponent(b.toISOString()));
-      for(const e of j.items||[]){
+      /* stránkování: bez nextPageToken by se ztratilo vše nad 250 událostí */
+      const items=[];let pt='';
+      for(let pg=0;pg<20;pg++){
+        const j=await g('calendars/'+encodeURIComponent(c.id)+'/events?singleEvents=true&maxResults=250&timeMin='+encodeURIComponent(a.toISOString())+'&timeMax='+encodeURIComponent(b.toISOString())+(pt?'&pageToken='+encodeURIComponent(pt):''));
+        items.push(...(j.items||[]));pt=j.nextPageToken;if(!pt)break;
+      }
+      for(const e of items){
         if(e.status==='cancelled'||!e.start)continue;
         const n=e.summary||'(bez názvu)';
         if(e.start.date){const d=new Date(e.start.date+'T12:00'),end=new Date(e.end.date+'T12:00');for(let i=0;d<end&&i<31;i++,d.setDate(d.getDate()+1))out.push({d:key(d),n})}
@@ -211,18 +252,22 @@ function home(){
   const open=S.items.filter(i=>!i.done).length,tk=S.tasks.filter(t=>!t.done).length;
   const dl=now.toLocaleDateString('cs-CZ',{weekday:'long',day:'numeric',month:'long'});
   const nxt=nx?esc(nx.n)+' ('+new Date(nx.d+'T12:00').toLocaleDateString('cs-CZ',{day:'numeric',month:'numeric'})+')':'';
-  const t=(a,ic,h,sm)=>`<button class="tile" data-a="tab" data-t="${a}"><span class="ic">${ic}</span><span><strong>${h}</strong><small>${sm}</small></span></button>`;
+  const ctx={open,tk,nxt},t=x=>`<button class="tile" data-a="tab" data-t="${x.t}"><span class="ic">${IC[x.t]||''}</span><span><strong>${x.h}</strong><small>${x.sm(ctx)}</small></span></button>`;
   return `<div class="tiles">
   <button class="tile big" data-a="goday"><span class="ic">📅</span><span><strong style="font-size:1.6rem">${dl}</strong><small>${ev.length?ev.map(e=>(e.t?e.t+' ':'')+esc(e.n)).join(' · '):'Dnes nic v kalendáři'}${!ev.length&&nxt?' · příště: '+nxt:''}</small></span></button>
-  ${t('shop','🛒','Nákup',open?open+' k nakoupení':'Seznam je prázdný')}
-  ${t('tasks','✅','Úkoly',tk?tk+' otevřených':'Vše hotovo')}
-  ${t('cal','🗓️','Kalendář',nxt?'Další: '+nxt:'Žádné další události')}
-  ${t('stores','🏬','Obchody',S.stores.length+' odkazů')}
-  ${t('set','⚙️','Nastavení','Jména, sdílení, záloha')}
+  ${TILES.map(t).join('')}
   </div>
   <h2>Rychle do obchodu</h2>
-  <div class="tiles">${S.stores.map(s=>`<a class="tile sm" href="${esc(s.u)}" target="_blank" rel="noopener"><strong>${esc(s.n)}</strong></a>`).join('')}</div>`;
+  <div class="tiles">${S.stores.map(s=>`<a class="tile sm" href="${href(s.u)}" target="_blank" rel="noopener"><strong>${esc(s.n)}</strong></a>`).join('')}</div>`;
 }
+/* dlaždice na úvodní stránce – doplňky (recepty.js) sem mohou přidávat své */
+const IC={home:'🏠',shop:'🛒',cal:'🗓️',tasks:'✅',stores:'🏬',set:'⚙️'};
+const TILES=[
+  {t:'shop',h:'Nákup',sm:c=>c.open?c.open+' k nakoupení':'Seznam je prázdný'},
+  {t:'tasks',h:'Úkoly',sm:c=>c.tk?c.tk+' otevřených':'Vše hotovo'},
+  {t:'cal',h:'Kalendář',sm:c=>c.nxt?'Další: '+c.nxt:'Žádné další události'},
+  {t:'stores',h:'Obchody',sm:()=>S.stores.length+' odkazů'},
+  {t:'set',h:'Nastavení',sm:()=>'Jména, sdílení, záloha'}];
 function shop(){
   const g={};let save_=0;
   S.items.forEach(it=>{const b=best(it),k=b?b.id:'none';(g[k]=g[k]||[]).push({it,b})});
@@ -231,7 +276,7 @@ function shop(){
     <input type="checkbox" data-a="chk" data-i="${it.id}" ${it.done?'checked':''} aria-label="Koupeno">
     <span class="t">${esc(it.n)}${it.q>1?' × '+it.q:''}</span>
     <span class="pr">${b?kc(b.pr*it.q):''}</span>
-    <button class="ghost" data-a="price" data-i="${it.id}">Ceny</button>
+    <button class="ghost" data-a="price" data-i="${it.id}">Upravit</button>
     <button class="del" data-a="rm" data-i="${it.id}" aria-label="Smazat">✕</button></div>`;
   const cards=order.map(k=>{
     const list=g[k].sort((a,b)=>a.it.done-b.it.done),st=S.stores.find(s=>s.id===k);
@@ -251,7 +296,8 @@ function cal(){
   let c=['Po','Út','St','Čt','Pá','So','Ne'].map(d=>`<div class="h">${d}</div>`).join('')+'<i></i>'.repeat(off);
   for(let d=1;d<=n;d++){
     const k=V.y+'-'+p2(V.m+1)+'-'+p2(d),ev=AE.filter(e=>e.d===k);
-    c+=`<button class="day${k===V.sel?' sel':''}${k===today?' today':''}" data-a="sel" data-k="${k}">${d}<span>${ev.slice(0,3).map(e=>`<b class="w-${e.w}"></b>`).join('')}</span></button>`;
+    const al=new Date(k+'T12:00').toLocaleDateString('cs-CZ',{weekday:'long',day:'numeric',month:'long'})+(ev.length?', událostí: '+ev.length:'');
+    c+=`<button class="day${k===V.sel?' sel':''}${k===today?' today':''}" data-a="sel" data-k="${k}" aria-label="${al}" aria-pressed="${k===V.sel}"${k===today?' aria-current="date"':''}>${d}<span aria-hidden="true">${ev.slice(0,3).map(e=>`<b class="w-${e.w}"></b>`).join('')}</span></button>`;
   }
   const evs=AE.filter(e=>e.d===V.sel).sort((a,b)=>(a.t||'').localeCompare(b.t||''));
   const lbl=new Date(V.sel+'T12:00').toLocaleDateString('cs-CZ',{weekday:'long',day:'numeric',month:'long'});
@@ -268,7 +314,7 @@ function tasks(){
   ${l.length?`<div class="card">${l.map(t=>`<div class="row ${t.done?'done':''}"><input type="checkbox" data-a="tchk" data-i="${t.id}" ${t.done?'checked':''} aria-label="Hotovo"><span class="t">${esc(t.n)}</span><span class="tag w-${t.w}">${esc(who(t.w))}</span><button class="del" data-a="rmt" data-i="${t.id}" aria-label="Smazat">✕</button></div>`).join('')}</div>`:'<p class="empty">Žádné úkoly.</p>'}`;
 }
 function stores(){
-  return `<div class="links">${S.stores.map(s=>`<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.n)}<small>${esc(s.u.replace(/^https?:\/\//,''))}</small></a>`).join('')}</div>
+  return `<div class="links">${S.stores.map(s=>`<a href="${href(s.u)}" target="_blank" rel="noopener">${esc(s.n)}<small>${esc(s.u.replace(/^https?:\/\//,''))}</small></a>`).join('')}</div>
   <h2>Ceny a letáky</h2><div class="links"><a href="https://www.kupi.cz" target="_blank" rel="noopener">Kupi.cz<small>akční letáky všech obchodů</small></a></div>
   <h2>Upravit obchody</h2>
   <div class="card">${S.stores.map(s=>`<div class="row"><span class="t">${esc(s.n)}</span><button class="del" data-a="rms" data-i="${s.id}" aria-label="Smazat">✕</button></div>`).join('')}</div>
@@ -279,7 +325,7 @@ function settings(){
   <label class="f">První osoba<input id="na" value="${esc(S.names.a)}"></label>
   <label class="f">Druhá osoba<input id="nb" value="${esc(S.names.b)}"></label></div>
   <div class="card"><h3>Sdílení mezi zařízeními</h3>
-  <p class="sum">Data zůstávají v prohlížeči. Pro sdílení s manželkou vložte na obou zařízeních stejný GitHub token (oprávnění „gist“); data se uloží do soukromého gistu.</p>
+  <p class="sum">Data zůstávají v prohlížeči. Pro sdílení s manželkou vložte na obou zařízeních stejný GitHub token; data se uloží do soukromého gistu. Doporučený je token typu „fine-grained“ jen s oprávněním Gists (čtení a zápis) a s datem vypršení.</p>
   <label class="f">GitHub token<input id="tk" type="password" value="${esc(CFG.token)}" autocomplete="off"></label>
   <label class="f">ID gistu (vyplní se samo po první synchronizaci)<input id="gi" value="${esc(CFG.gist)}"></label>
   <p><button class="btn" data-a="savecfg">Uložit a synchronizovat</button> <button class="ghost" data-a="link">Zkopírovat odkaz pro druhého</button></p></div>
@@ -299,8 +345,8 @@ function settings(){
 }
 const TABS=[['home','Domů',home],['shop','Nákup',shop],['cal','Kalendář',cal],['tasks','Úkoly',tasks],['stores','Obchody',stores],['set','Nastavení',settings]];
 function render(){
-  $('#nav').innerHTML=tab==='home'?'':TABS.map(t=>`<button data-a="tab" data-t="${t[0]}" class="${t[0]===tab?'on':''}">${t[1]}</button>`).join('');
-  $('#main').innerHTML=TABS.find(t=>t[0]===tab)[2]();
+  $('#nav').innerHTML=TABS.map(t=>`<button data-a="tab" data-t="${t[0]}" class="${t[0]===tab?'on':''}"${t[0]===tab?' aria-current="page"':''}><span class="ni" aria-hidden="true">${IC[t[0]]||''}</span><span>${t[1]}</span></button>`).join('');
+  $('#main').innerHTML=(TABS.find(t=>t[0]===tab)||TABS[0])[2]();
 }
 
 /* ---------- události ---------- */
@@ -313,8 +359,12 @@ document.addEventListener('click',e=>{
   else if(a==='rm'){S.items=S.items.filter(x=>x.id!==i);save()}
   else if(a==='clear'){S.items=S.items.filter(x=>!x.done);save()}
   else if(a==='price'){
-    cur=S.items.find(x=>x.id===i);
-    $('#pf').innerHTML=`<h3>${esc(cur.n)}</h3><p class="sum">Cena za kus nebo balení v Kč</p>`+S.stores.map(s=>`<label>${esc(s.n)}<input name="${s.id}" type="number" step="0.01" min="0" inputmode="decimal" value="${cur.p&&cur.p[s.id]||''}"></label>`).join('')+'<div class="acts"><button class="ghost" value="x" formnovalidate>Zrušit</button><button class="btn" value="ok">Uložit ceny</button></div>';
+    const it=S.items.find(x=>x.id===i);if(!it)return;curId=i;
+    $('#pf').innerHTML=`<h3>Upravit položku</h3>
+<label class="f">Název<input name="_n" required value="${esc(it.n)}" autocomplete="off"></label>
+<label>Počet<input name="_q" type="number" min="1" inputmode="numeric" value="${esc(it.q||1)}"></label>
+<p class="sum" style="margin-top:12px">Cena za kus nebo balení v Kč</p>`+S.stores.map(s=>`<label>${esc(s.n)}<input name="${esc(s.id)}" type="number" step="0.01" min="0" inputmode="decimal" value="${it.p&&it.p[s.id]||''}"></label>`).join('')+'<div class="acts"><button class="ghost" value="x" formnovalidate>Zrušit</button><button class="btn" value="ok">Uložit</button></div>';
+    $('#dlg').returnValue='';   /* zavření Escem / gestem zpět nic neuloží */
     $('#dlg').showModal();
   }
   else if(a==='sel'){V.sel=b.dataset.k;render()}
@@ -325,7 +375,7 @@ document.addEventListener('click',e=>{
   else if(a==='rms'){S.stores=S.stores.filter(x=>x.id!==i);save()}
   else if(a==='savecfg'){
     S.names.a=$('#na').value.trim()||'Já';S.names.b=$('#nb').value.trim()||'Manželka';
-    CFG.token=$('#tk').value.trim();CFG.gist=$('#gi').value.trim();CFG.gcid=$('#gc').value.trim();CFG.me=$('#me').value;saveCfg();persist();sync(true).then(render)
+    CFG.token=$('#tk').value.trim();CFG.gist=$('#gi').value.trim();CFG.gcid=$('#gc').value.trim();CFG.me=$('#me').value;saveCfg();persist();sync().then(render)
   }
   else if(a==='gsync')gImport();
   else if(a==='link'){
@@ -343,27 +393,52 @@ document.addEventListener('submit',e=>{
   if(id==='fa'){S.items.push({id:uid(),n:$('#ni').value.trim(),q:Math.max(1,+$('#nq').value||1),p:{},done:false});save();$('#ni').focus()}
   if(id==='fe'){S.events.push({id:uid(),d:V.sel,n:$('#et').value.trim(),t:$('#etm').value,w:$('#ew').value});save()}
   if(id==='ft'){S.tasks.push({id:uid(),n:$('#tt').value.trim(),w:$('#tw').value,done:false});save();$('#tt').focus()}
-  if(id==='fs'){S.stores.push({id:uid(),n:$('#sn').value.trim(),u:$('#su').value.trim()});save()}
+  if(id==='fs'){
+    const u=$('#su').value.trim();
+    if(!okUrl(u)){alert('Adresa obchodu musí začínat https://');return}
+    S.stores.push({id:uid(),n:$('#sn').value.trim(),u});save();
+  }
 });
 $('#dlg').addEventListener('close',()=>{
-  if($('#dlg').returnValue!=='ok'||!cur)return;
-  cur.p={};new FormData($('#pf')).forEach((v,k)=>{if(+v>0)cur.p[k]=+v});save();
+  /* položku hledáme znovu podle ID – synchronizace mezitím mohla objekt nahradit */
+  const it=curId&&S.items.find(x=>x.id===curId);curId=null;
+  if($('#dlg').returnValue!=='ok'||!it)return;
+  const F=new FormData($('#pf'));
+  it.n=String(F.get('_n')||'').trim()||it.n;it.q=Math.max(1,+F.get('_q')||1);
+  it.p={};F.forEach((v,k)=>{if(k[0]!=='_'&&+v>0)it.p[k]=+v});save();
 });
 document.addEventListener('change',e=>{
   if(e.target.id!=='imp'||!e.target.files[0])return;
   const r=new FileReader();
-  r.onload=()=>{try{const D=JSON.parse(r.result);if(!D.items||!D.stores)throw 0;const n=Date.now();COLS.forEach(c=>(D[c]=D[c]||[]).forEach(r=>r.m=n));S=D;S.del=S.del||{};S.g=S.g||{};mkSnap();save()}catch(x){alert('Soubor se nepodařilo načíst.')}};
-  r.readAsText(e.target.files[0]);
+  r.onload=()=>{
+    let D;try{D=JSON.parse(r.result);if(!Array.isArray(D.items)||!Array.isArray(D.stores))throw 0}catch(x){alert('Soubor se nepodařilo načíst.');return}
+    if(!confirm('Obnovit data ze zálohy? Současný stav na všech propojených zařízeních bude nahrazen.'))return;
+    const n=Date.now(),keep=new Set();
+    COLS.forEach(c=>(D[c]=Array.isArray(D[c])?D[c]:[]).forEach(x=>{x.m=n;keep.add(x.id)}));
+    /* co v záloze není, označíme jako smazané – jinak by se to ze synchronizace vrátilo */
+    D.del={...S.del};for(const id in snap)if(!keep.has(id))D.del[id]=n;
+    for(const id of keep)delete D.del[id];
+    D.names={...DEF.names,...D.names};D.g=D.g||S.g||{};
+    S=D;mkSnap();save();
+  };
+  r.readAsText(e.target.files[0]);e.target.value='';
 });
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync(false)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+addEventListener('online',()=>sync());
 
 if(location.hash.startsWith('#cfg=')){
-  try{const o=JSON.parse(atob(location.hash.slice(5)));CFG={...CFG,token:o.t,gist:o.g,gcid:o.c,me:'b'};saveCfg()}catch(e){}
+  try{
+    const o=JSON.parse(atob(location.hash.slice(5)));
+    if(confirm('Tento odkaz nastaví sdílení dat přes GitHub gist '+(o.g||'(nový)')+'.\nData z tohoto zařízení se budou ukládat tam.\n\nPokračujte jen tehdy, když odkaz poslal někdo z domácnosti.')){
+      CFG={...CFG,token:o.t,gist:o.g,gcid:o.c,me:'b'};saveCfg();
+    }
+  }catch(e){}
   history.replaceState(null,'',location.pathname);
 }
-setInterval(()=>{if(!document.hidden&&CFG.token)sync(false)},60000);
-render();
-sync(false);
+setInterval(()=>{if(!document.hidden&&CFG.token)sync()},60000);
+/* první vykreslení a synchronizace až po načtení doplňků (recepty.js) */
+document.addEventListener('DOMContentLoaded',()=>{render();sync()});
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 <script src="recepty.js"></script>
 </body>
