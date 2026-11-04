@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Domov</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏡</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#edf1ee;--card:#fff;--ink:#1c2a28;--mut:#66756f;--pri:#1f5c4d;--onpri:#fff;--acc:#e3a02f;--bad:#b83f34;--line:#d5ddd8;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#121917;--card:#1a2420;--ink:#e6eeea;--mut:#92a39b;--pri:#5cc2a4;--onpri:#08201a;--acc:#f0b94e;--bad:#e8776c;--line:#2c3a35}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 'Bricolage Grotesque',system-ui,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 14px 0}
+.top{display:flex;justify-content:space-between;align-items:baseline;max-width:760px;margin:auto}
+h1{margin:0;font-size:1.5rem;font-weight:800;letter-spacing:-.02em}
+#st{font-size:.8rem;color:var(--mut)}
+nav{display:flex;gap:2px;max-width:760px;margin:6px auto 0;overflow-x:auto}
+nav button{flex:1;background:none;border:0;border-bottom:3px solid transparent;padding:8px 10px;font:inherit;font-weight:600;color:var(--mut);cursor:pointer;white-space:nowrap}
+nav button.on{color:var(--pri);border-color:var(--pri)}
+main{max-width:760px;margin:auto;padding:14px}
+h2{font-size:1.1rem;margin:18px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+.card h3{margin:0 0 6px;display:flex;justify-content:space-between;align-items:baseline;font-size:1.05rem}
+.card h3 small{font-weight:400;color:var(--mut)}
+.best{border-left:5px solid var(--pri)}
+.row{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.row .t{flex:1;min-width:0}
+.row.done .t{text-decoration:line-through;color:var(--mut)}
+.pr{color:var(--mut);font-size:.9rem;white-space:nowrap}
+input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--pri)}
+button{font:inherit}
+.btn{background:var(--pri);color:var(--onpri);border:0;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer}
+.ghost{background:none;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:4px 9px;cursor:pointer;font-size:.85rem}
+.del{background:none;border:0;color:var(--bad);cursor:pointer;font-size:1rem;padding:4px 6px}
+form.add{display:flex;gap:8px;margin-bottom:14px}
+form.add input:first-child{flex:1}
+:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+.sum{color:var(--mut);margin:0 0 12px}
+.empty{color:var(--mut);padding:18px 4px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal .h{text-align:center;font-size:.8rem;color:var(--mut)}
+.day{aspect-ratio:1/1;background:var(--card);border:1px solid var(--line);border-radius:8px;cursor:pointer;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0}
+.day span{display:flex;gap:2px;height:6px}
+.day.today{border-color:var(--acc);border-width:2px}
+.day.sel{background:var(--pri);color:var(--onpri);border-color:var(--pri)}
+b.w-a,b.w-b,b.w-ab{display:inline-block;width:6px;height:6px;border-radius:50%}
+.w-a{background:var(--pri)}.w-b{background:var(--acc)}.w-ab{background:linear-gradient(90deg,var(--pri) 50%,var(--acc) 50%)}
+.day.sel b{outline:1px solid var(--onpri)}
+.mh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.mh strong{font-size:1.2rem}
+.tag{font-size:.75rem;padding:1px 8px;border-radius:99px;color:#fff;background:var(--pri)}
+.tag.w-b{background:var(--acc);color:#1c2a28}
+.tag.w-ab{background:linear-gradient(90deg,var(--pri) 50%,var(--acc) 50%)}
+.links{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.links a{display:block;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;color:var(--ink);text-decoration:none;font-weight:600}
+.links a:hover{border-color:var(--pri)}
+.links a small{display:block;font-weight:400;color:var(--mut);overflow:hidden;text-overflow:ellipsis}
+label.f{display:block;margin:10px 0 4px;font-size:.9rem;color:var(--mut)}
+label.f input{width:100%;margin-top:3px}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);max-width:340px;width:92%}
+dialog label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:6px 0}
+dialog input{width:110px}
+dialog .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+@media(prefers-reduced-motion:no-preference){.card{transition:border-color .2s}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><h1>Domov</h1><span id="st"></span></div>
+  <nav id="nav"></nav>
+</header>
+<main id="main"></main>
+<dialog id="dlg"><form method="dialog" id="pf"></form></dialog>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const p2=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+const kc=n=>(Math.round(n*100)/100).toLocaleString('cs-CZ')+' Kč';
+const MON=['Leden','Únor','Březen','Duben','Květen','Červen','Červenec','Srpen','Září','Říjen','Listopad','Prosinec'];
+const DEF={stores:[
+ {id:'albert',n:'Albert',u:'https://www.albert.cz'},{id:'lidl',n:'Lidl',u:'https://www.lidl.cz'},
+ {id:'kaufland',n:'Kaufland',u:'https://www.kaufland.cz'},{id:'billa',n:'Billa',u:'https://www.billa.cz'},
+ {id:'penny',n:'Penny',u:'https://www.penny.cz'},{id:'tesco',n:'Tesco',u:'https://nakup.itesco.cz'},
+ {id:'rohlik',n:'Rohlík.cz',u:'https://www.rohlik.cz'},{id:'globus',n:'Globus',u:'https://www.globus.cz'}],
+ items:[],events:[],tasks:[],names:{a:'Já',b:'Manželka'},updated:0};
+let S,CFG,tab='shop',cur=null,timer=null;
+try{S=JSON.parse(localStorage.getItem('domov'))}catch(e){}
+S=S||structuredClone(DEF);
+try{CFG=JSON.parse(localStorage.getItem('domov-cfg'))}catch(e){}
+CFG=CFG||{token:'',gist:''};
+let V={y:new Date().getFullYear(),m:new Date().getMonth(),sel:key(new Date())};
+const who=w=>w==='ab'?S.names.a+' + '+S.names.b:S.names[w];
+
+/* ---------- uložení a synchronizace ---------- */
+function persist(touch=true){
+  if(touch)S.updated=Date.now();
+  try{localStorage.setItem('domov',JSON.stringify(S))}catch(e){}
+}
+function save(){persist();render();clearTimeout(timer);if(CFG.token)timer=setTimeout(()=>sync(true),1500)}
+function saveCfg(){try{localStorage.setItem('domov-cfg',JSON.stringify(CFG))}catch(e){}}
+function status(t){$('#st').textContent=t}
+async function gh(path,opt={}){
+  const r=await fetch('https://api.github.com'+path,{...opt,headers:{Authorization:'Bearer '+CFG.token,Accept:'application/vnd.github+json','Content-Type':'application/json'}});
+  if(!r.ok)throw new Error('GitHub '+r.status);return r.json();
+}
+async function pull(){
+  if(!CFG.token||!CFG.gist)return;
+  const g=await gh('/gists/'+CFG.gist),f=g.files['domov.json'];if(!f)return;
+  let c=f.content;if(f.truncated)c=await(await fetch(f.raw_url)).text();
+  const R=JSON.parse(c);
+  if(R.updated>S.updated){S=R;persist(false);render()}
+}
+async function push(){
+  const body={files:{'domov.json':{content:JSON.stringify(S)}}};
+  if(CFG.gist){await gh('/gists/'+CFG.gist,{method:'PATCH',body:JSON.stringify(body)})}
+  else{const g=await gh('/gists',{method:'POST',body:JSON.stringify({description:'Domov – data',public:false,...body})});CFG.gist=g.id;saveCfg();render()}
+}
+async function sync(pushToo){
+  if(!CFG.token){status('Jen v tomto zařízení');return}
+  status('Synchronizuji…');
+  try{await pull();if(pushToo)await push();status('Synchronizováno '+new Date().toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'}))}
+  catch(e){status('Chyba synchronizace: '+e.message)}
+}
+
+/* ---------- pohledy ---------- */
+function best(it){
+  const e=Object.entries(it.p||{}).filter(([k,v])=>v>0&&S.stores.some(s=>s.id===k)).sort((a,b)=>a[1]-b[1]);
+  return e.length?{id:e[0][0],pr:e[0][1],max:e[e.length-1][1]}:null;
+}
+function shop(){
+  const g={};let save_=0;
+  S.items.forEach(it=>{const b=best(it),k=b?b.id:'none';(g[k]=g[k]||[]).push({it,b})});
+  const order=[...S.stores.map(s=>s.id),'none'].filter(k=>g[k]);
+  const row=({it,b})=>`<div class="row ${it.done?'done':''}">
+    <input type="checkbox" data-a="chk" data-i="${it.id}" ${it.done?'checked':''} aria-label="Koupeno">
+    <span class="t">${esc(it.n)}${it.q>1?' × '+it.q:''}</span>
+    <span class="pr">${b?kc(b.pr*it.q):''}</span>
+    <button class="ghost" data-a="price" data-i="${it.id}">Ceny</button>
+    <button class="del" data-a="rm" data-i="${it.id}" aria-label="Smazat">✕</button></div>`;
+  const cards=order.map(k=>{
+    const list=g[k].sort((a,b)=>a.it.done-b.it.done),st=S.stores.find(s=>s.id===k);
+    const tot=list.filter(x=>!x.it.done&&x.b).reduce((s,x)=>s+x.b.pr*x.it.q,0);
+    list.filter(x=>!x.it.done&&x.b).forEach(x=>save_+=(x.b.max-x.b.pr)*x.it.q);
+    return `<section class="card ${st?'best':''}"><h3>${st?esc(st.n):'Bez ceny'}<small>${st?kc(tot):'doplňte ceny u položek'}</small></h3>${list.map(row).join('')}</section>`;
+  }).join('');
+  const open=S.items.filter(i=>!i.done).length;
+  return `<form class="add" id="fa"><input id="ni" placeholder="Co koupit?" required autocomplete="off"><input id="nq" type="number" min="1" value="1" style="width:64px" aria-label="Počet"><button class="btn">Přidat</button></form>
+  ${S.items.length?`<p class="sum">Zbývá koupit: ${open}${save_>0?' · úspora oproti nejdražšímu obchodu: '+kc(save_):''}</p>${cards}
+  ${S.items.some(i=>i.done)?'<button class="ghost" data-a="clear">Smazat koupené</button>':''}`
+  :'<p class="empty">Seznam je prázdný. Přidejte položku a u každé vyplňte ceny v obchodech – aplikace ji zařadí k tomu nejlevnějšímu.</p>'}`;
+}
+function cal(){
+  const off=(new Date(V.y,V.m,1).getDay()+6)%7,n=new Date(V.y,V.m+1,0).getDate(),today=key(new Date());
+  let c=['Po','Út','St','Čt','Pá','So','Ne'].map(d=>`<div class="h">${d}</div>`).join('')+'<i></i>'.repeat(off);
+  for(let d=1;d<=n;d++){
+    const k=V.y+'-'+p2(V.m+1)+'-'+p2(d),ev=S.events.filter(e=>e.d===k);
+    c+=`<button class="day${k===V.sel?' sel':''}${k===today?' today':''}" data-a="sel" data-k="${k}">${d}<span>${ev.slice(0,3).map(e=>`<b class="w-${e.w}"></b>`).join('')}</span></button>`;
+  }
+  const evs=S.events.filter(e=>e.d===V.sel).sort((a,b)=>(a.t||'').localeCompare(b.t||''));
+  const lbl=new Date(V.sel+'T12:00').toLocaleDateString('cs-CZ',{weekday:'long',day:'numeric',month:'long'});
+  return `<div class="mh"><button class="ghost" data-a="mon" data-d="-1">Předchozí</button><strong>${MON[V.m]} ${V.y}</strong><button class="ghost" data-a="mon" data-d="1">Další</button></div>
+  <div class="cal">${c}</div>
+  <h2>${lbl}</h2>
+  <form class="add" id="fe" style="flex-wrap:wrap"><input id="et" placeholder="Událost" required><input id="etm" type="time" aria-label="Čas"><select id="ew"><option value="ab">${esc(who('ab'))}</option><option value="a">${esc(S.names.a)}</option><option value="b">${esc(S.names.b)}</option></select><button class="btn">Přidat</button></form>
+  ${evs.length?evs.map(e=>`<div class="card row" style="border-top:1px solid var(--line)"><span class="tag w-${e.w}">${esc(who(e.w))}</span><span class="t">${e.t?e.t+' · ':''}${esc(e.n)}</span><button class="del" data-a="rme" data-i="${e.id}" aria-label="Smazat">✕</button></div>`).join(''):'<p class="empty">V tento den nic není.</p>'}`;
+}
+function tasks(){
+  const l=[...S.tasks].sort((a,b)=>a.done-b.done);
+  return `<form class="add" id="ft"><input id="tt" placeholder="Co je potřeba udělat?" required autocomplete="off"><select id="tw"><option value="ab">${esc(who('ab'))}</option><option value="a">${esc(S.names.a)}</option><option value="b">${esc(S.names.b)}</option></select><button class="btn">Přidat</button></form>
+  ${l.length?`<div class="card">${l.map(t=>`<div class="row ${t.done?'done':''}"><input type="checkbox" data-a="tchk" data-i="${t.id}" ${t.done?'checked':''} aria-label="Hotovo"><span class="t">${esc(t.n)}</span><span class="tag w-${t.w}">${esc(who(t.w))}</span><button class="del" data-a="rmt" data-i="${t.id}" aria-label="Smazat">✕</button></div>`).join('')}</div>`:'<p class="empty">Žádné úkoly.</p>'}`;
+}
+function stores(){
+  return `<div class="links">${S.stores.map(s=>`<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.n)}<small>${esc(s.u.replace(/^https?:\/\//,''))}</small></a>`).join('')}</div>
+  <h2>Ceny a letáky</h2><div class="links"><a href="https://www.kupi.cz" target="_blank" rel="noopener">Kupi.cz<small>akční letáky všech obchodů</small></a></div>
+  <h2>Upravit obchody</h2>
+  <div class="card">${S.stores.map(s=>`<div class="row"><span class="t">${esc(s.n)}</span><button class="del" data-a="rms" data-i="${s.id}" aria-label="Smazat">✕</button></div>`).join('')}</div>
+  <form class="add" id="fs" style="flex-wrap:wrap"><input id="sn" placeholder="Název" required><input id="su" type="url" placeholder="https://…" required><button class="btn">Přidat obchod</button></form>`;
+}
+function settings(){
+  return `<div class="card"><h3>Jména</h3>
+  <label class="f">První osoba<input id="na" value="${esc(S.names.a)}"></label>
+  <label class="f">Druhá osoba<input id="nb" value="${esc(S.names.b)}"></label></div>
+  <div class="card"><h3>Sdílení mezi zařízeními</h3>
+  <p class="sum">Data zůstávají v prohlížeči. Pro sdílení s manželkou vložte na obou zařízeních stejný GitHub token (oprávnění „gist“); data se uloží do soukromého gistu.</p>
+  <label class="f">GitHub token<input id="tk" type="password" value="${esc(CFG.token)}" autocomplete="off"></label>
+  <label class="f">ID gistu (vyplní se samo po první synchronizaci)<input id="gi" value="${esc(CFG.gist)}"></label>
+  <p><button class="btn" data-a="savecfg">Uložit a synchronizovat</button></p></div>
+  <div class="card"><h3>Záloha</h3><p>
+  <button class="ghost" data-a="exp">Stáhnout zálohu</button>
+  <label class="ghost" style="cursor:pointer">Nahrát zálohu<input type="file" id="imp" accept=".json" hidden></label></p></div>`;
+}
+const TABS=[['shop','Nákup',shop],['cal','Kalendář',cal],['tasks','Úkoly',tasks],['stores','Obchody',stores],['set','Nastavení',settings]];
+function render(){
+  $('#nav').innerHTML=TABS.map(t=>`<button data-a="tab" data-t="${t[0]}" class="${t[0]===tab?'on':''}">${t[1]}</button>`).join('');
+  $('#main').innerHTML=TABS.find(t=>t[0]===tab)[2]();
+}
+
+/* ---------- události ---------- */
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');if(!b)return;
+  const a=b.dataset.a,i=b.dataset.i;
+  if(a==='tab'){tab=b.dataset.t;render()}
+  else if(a==='chk'){const it=S.items.find(x=>x.id===i);it.done=b.checked;save()}
+  else if(a==='rm'){S.items=S.items.filter(x=>x.id!==i);save()}
+  else if(a==='clear'){S.items=S.items.filter(x=>!x.done);save()}
+  else if(a==='price'){
+    cur=S.items.find(x=>x.id===i);
+    $('#pf').innerHTML=`<h3>${esc(cur.n)}</h3><p class="sum">Cena za kus nebo balení v Kč</p>`+S.stores.map(s=>`<label>${esc(s.n)}<input name="${s.id}" type="number" step="0.01" min="0" inputmode="decimal" value="${cur.p&&cur.p[s.id]||''}"></label>`).join('')+'<div class="acts"><button class="ghost" value="x" formnovalidate>Zrušit</button><button class="btn" value="ok">Uložit ceny</button></div>';
+    $('#dlg').showModal();
+  }
+  else if(a==='sel'){V.sel=b.dataset.k;render()}
+  else if(a==='mon'){V.m+=+b.dataset.d;if(V.m<0){V.m=11;V.y--}if(V.m>11){V.m=0;V.y++}render()}
+  else if(a==='rme'){S.events=S.events.filter(x=>x.id!==i);save()}
+  else if(a==='tchk'){S.tasks.find(x=>x.id===i).done=b.checked;save()}
+  else if(a==='rmt'){S.tasks=S.tasks.filter(x=>x.id!==i);save()}
+  else if(a==='rms'){S.stores=S.stores.filter(x=>x.id!==i);save()}
+  else if(a==='savecfg'){
+    S.names.a=$('#na').value.trim()||'Já';S.names.b=$('#nb').value.trim()||'Manželka';
+    CFG.token=$('#tk').value.trim();CFG.gist=$('#gi').value.trim();saveCfg();persist();sync(true).then(render)
+  }
+  else if(a==='exp'){
+    const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));
+    l.download='domov-'+key(new Date())+'.json';l.click();
+  }
+});
+document.addEventListener('submit',e=>{
+  const id=e.target.id;if(!['fa','fe','ft','fs'].includes(id))return;
+  e.preventDefault();
+  if(id==='fa'){S.items.push({id:uid(),n:$('#ni').value.trim(),q:Math.max(1,+$('#nq').value||1),p:{},done:false});save();$('#ni').focus()}
+  if(id==='fe'){S.events.push({id:uid(),d:V.sel,n:$('#et').value.trim(),t:$('#etm').value,w:$('#ew').value});save()}
+  if(id==='ft'){S.tasks.push({id:uid(),n:$('#tt').value.trim(),w:$('#tw').value,done:false});save();$('#tt').focus()}
+  if(id==='fs'){S.stores.push({id:uid(),n:$('#sn').value.trim(),u:$('#su').value.trim()});save()}
+});
+$('#dlg').addEventListener('close',()=>{
+  if($('#dlg').returnValue!=='ok'||!cur)return;
+  cur.p={};new FormData($('#pf')).forEach((v,k)=>{if(+v>0)cur.p[k]=+v});save();
+});
+document.addEventListener('change',e=>{
+  if(e.target.id!=='imp'||!e.target.files[0])return;
+  const r=new FileReader();
+  r.onload=()=>{try{const D=JSON.parse(r.result);if(!D.items||!D.stores)throw 0;S=D;save()}catch(x){alert('Soubor se nepodařilo načíst.')}};
+  r.readAsText(e.target.files[0]);
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync(false)});
+
+render();
+sync(false);
+</script>
+</body>
+</html>
