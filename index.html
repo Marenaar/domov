@@ -64,12 +64,23 @@ dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);co
 dialog label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:6px 0}
 dialog input{width:110px}
 dialog .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media(min-width:560px){.tiles{grid-template-columns:repeat(3,1fr)}}
+.tile{display:flex;flex-direction:column;justify-content:space-between;gap:18px;min-height:150px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;color:var(--ink);cursor:pointer;text-decoration:none;font:inherit}
+.tile:hover{border-color:var(--pri)}
+.tile .ic{font-size:1.9rem;line-height:1}
+.tile strong{display:block;font-size:1.1rem}
+.tile small{color:var(--mut);display:block;margin-top:2px;font-size:.9rem}
+.tile.big{grid-column:span 2;min-height:170px;background:var(--pri);color:var(--onpri);border-color:var(--pri)}
+.tile.big small{color:inherit;opacity:.9}
+.tile.sm{min-height:0;padding:14px;gap:0}
 @media(prefers-reduced-motion:no-preference){.card{transition:border-color .2s}}
 </style>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
 <header>
-  <div class="top"><h1>Domov</h1><span id="st"></span></div>
+  <div class="top"><h1 data-a="tab" data-t="home" style="cursor:pointer">Domov</h1><span id="st"></span></div>
   <nav id="nav"></nav>
 </header>
 <main id="main"></main>
@@ -89,17 +100,40 @@ const DEF={stores:[
  {id:'penny',n:'Penny',u:'https://www.penny.cz'},{id:'tesco',n:'Tesco',u:'https://nakup.itesco.cz'},
  {id:'rohlik',n:'Rohlík.cz',u:'https://www.rohlik.cz'},{id:'globus',n:'Globus',u:'https://www.globus.cz'}],
  items:[],events:[],tasks:[],names:{a:'Já',b:'Manželka'},updated:0};
-let S,CFG,tab='shop',cur=null,timer=null;
+let S,CFG,tab='home',cur=null,timer=null;
 try{S=JSON.parse(localStorage.getItem('domov'))}catch(e){}
 S=S||structuredClone(DEF);
 try{CFG=JSON.parse(localStorage.getItem('domov-cfg'))}catch(e){}
 CFG=CFG||{token:'',gist:''};
 let V={y:new Date().getFullYear(),m:new Date().getMonth(),sel:key(new Date())};
+const COLS=['stores','items','events','tasks'];
+S.del=S.del||{};S.g=S.g||{};
+let snap={};
+const sig=r=>JSON.stringify({...r,m:0});
+function mkSnap(){snap={};COLS.forEach(c=>S[c].forEach(r=>snap[r.id]=sig(r)))}
+function stamp(){
+  const n=Date.now(),cur={};
+  COLS.forEach(c=>S[c].forEach(r=>{cur[r.id]=1;if(snap[r.id]!==sig(r))r.m=n}));
+  for(const id in snap)if(!cur[id])S.del[id]=n;
+  mkSnap();
+}
+function merge(R){
+  const D={...S.del};for(const k in R.del)D[k]=Math.max(D[k]||0,R.del[k]);
+  COLS.forEach(c=>{
+    const m={};[...S[c],...(R[c]||[])].forEach(r=>{if(!m[r.id]||(r.m||0)>(m[r.id].m||0))m[r.id]=r});
+    S[c]=Object.values(m).filter(r=>!(D[r.id]&&D[r.id]>=(r.m||0)));
+  });
+  S.del=D;
+  if((R.updated||0)>S.updated&&R.names)S.names=R.names;
+  const G=R.g||{};['a','b'].forEach(o=>{if(((G[o]||{}).at||0)>((S.g[o]||{}).at||0))S.g[o]=G[o]});
+  S.updated=Math.max(S.updated,R.updated||0);
+}
+mkSnap();
 const who=w=>w==='ab'?S.names.a+' + '+S.names.b:S.names[w];
 
 /* ---------- uložení a synchronizace ---------- */
 function persist(touch=true){
-  if(touch)S.updated=Date.now();
+  if(touch){stamp();S.updated=Date.now()}
   try{localStorage.setItem('domov',JSON.stringify(S))}catch(e){}
 }
 function save(){persist();render();clearTimeout(timer);if(CFG.token)timer=setTimeout(()=>sync(true),1500)}
@@ -113,8 +147,9 @@ async function pull(){
   if(!CFG.token||!CFG.gist)return;
   const g=await gh('/gists/'+CFG.gist),f=g.files['domov.json'];if(!f)return;
   let c=f.content;if(f.truncated)c=await(await fetch(f.raw_url)).text();
-  const R=JSON.parse(c);
-  if(R.updated>S.updated){S=R;persist(false);render()}
+  const R=JSON.parse(c),before=JSON.stringify(S);
+  merge(R);mkSnap();persist(false);
+  if(JSON.stringify(S)!==before&&!document.querySelector('#main input:focus,#main select:focus')&&!$('#dlg').open)render();
 }
 async function push(){
   const body={files:{'domov.json':{content:JSON.stringify(S)}}};
@@ -128,10 +163,65 @@ async function sync(pushToo){
   catch(e){status('Chyba synchronizace: '+e.message)}
 }
 
+/* ---------- Google kalendář (jen čtení) ---------- */
+function gAuth(){return new Promise((ok,no)=>{
+  if(!window.google||!google.accounts)return no(new Error('skript Google se nenačetl'));
+  google.accounts.oauth2.initTokenClient({client_id:CFG.gcid,scope:'https://www.googleapis.com/auth/calendar.readonly',
+    callback:r=>r.access_token?ok(r.access_token):no(new Error(r.error||'odmítnuto')),
+    error_callback:e=>no(new Error(e.type||'chyba'))}).requestAccessToken();
+})}
+async function gImport(){
+  if(!CFG.gcid){alert('Nejdřív vyplňte Google Client ID v Nastavení.');return}
+  try{
+    status('Načítám Google kalendář…');
+    const tk=await gAuth(),H={Authorization:'Bearer '+tk};
+    const g=async u=>{const r=await fetch('https://www.googleapis.com/calendar/v3/'+u,{headers:H});if(!r.ok)throw new Error(r.status);return r.json()};
+    const now=new Date(),a=new Date(now.getFullYear(),now.getMonth()-1,1),b=new Date(now.getFullYear(),now.getMonth()+4,1),out=[];
+    const cl=(await g('users/me/calendarList')).items.filter(c=>c.selected);
+    for(const c of cl){
+      const j=await g('calendars/'+encodeURIComponent(c.id)+'/events?singleEvents=true&maxResults=250&timeMin='+encodeURIComponent(a.toISOString())+'&timeMax='+encodeURIComponent(b.toISOString()));
+      for(const e of j.items||[]){
+        if(e.status==='cancelled'||!e.start)continue;
+        const n=e.summary||'(bez názvu)';
+        if(e.start.date){const d=new Date(e.start.date+'T12:00'),end=new Date(e.end.date+'T12:00');for(let i=0;d<end&&i<31;i++,d.setDate(d.getDate()+1))out.push({d:key(d),n})}
+        else{const st=new Date(e.start.dateTime);out.push({d:key(st),t:p2(st.getHours())+':'+p2(st.getMinutes()),n})}
+      }
+    }
+    S.g[CFG.me||'a']={at:Date.now(),ev:out};save();
+    status('Google načten: '+out.length+' událostí');
+  }catch(e){status('Chyba Google: '+e.message)}
+}
+function allEv(){
+  const m={},out=S.events.map(e=>({...e}));
+  ['a','b'].forEach(o=>((S.g[o]||{}).ev||[]).forEach(e=>{
+    const k=e.d+'|'+(e.t||'')+'|'+e.n;
+    if(m[k])m[k].w='ab';else{m[k]={...e,w:o,g:1,id:'g'+k};out.push(m[k])}
+  }));
+  return out;
+}
+
 /* ---------- pohledy ---------- */
 function best(it){
   const e=Object.entries(it.p||{}).filter(([k,v])=>v>0&&S.stores.some(s=>s.id===k)).sort((a,b)=>a[1]-b[1]);
   return e.length?{id:e[0][0],pr:e[0][1],max:e[e.length-1][1]}:null;
+}
+function home(){
+  const now=new Date(),k=key(now),sort=(a,b)=>(a.d+(a.t||'')).localeCompare(b.d+(b.t||''));
+  const AE=allEv(),ev=AE.filter(e=>e.d===k).sort(sort),nx=AE.filter(e=>e.d>k).sort(sort)[0];
+  const open=S.items.filter(i=>!i.done).length,tk=S.tasks.filter(t=>!t.done).length;
+  const dl=now.toLocaleDateString('cs-CZ',{weekday:'long',day:'numeric',month:'long'});
+  const nxt=nx?esc(nx.n)+' ('+new Date(nx.d+'T12:00').toLocaleDateString('cs-CZ',{day:'numeric',month:'numeric'})+')':'';
+  const t=(a,ic,h,sm)=>`<button class="tile" data-a="tab" data-t="${a}"><span class="ic">${ic}</span><span><strong>${h}</strong><small>${sm}</small></span></button>`;
+  return `<div class="tiles">
+  <button class="tile big" data-a="goday"><span class="ic">📅</span><span><strong style="font-size:1.6rem">${dl}</strong><small>${ev.length?ev.map(e=>(e.t?e.t+' ':'')+esc(e.n)).join(' · '):'Dnes nic v kalendáři'}${!ev.length&&nxt?' · příště: '+nxt:''}</small></span></button>
+  ${t('shop','🛒','Nákup',open?open+' k nakoupení':'Seznam je prázdný')}
+  ${t('tasks','✅','Úkoly',tk?tk+' otevřených':'Vše hotovo')}
+  ${t('cal','🗓️','Kalendář',nxt?'Další: '+nxt:'Žádné další události')}
+  ${t('stores','🏬','Obchody',S.stores.length+' odkazů')}
+  ${t('set','⚙️','Nastavení','Jména, sdílení, záloha')}
+  </div>
+  <h2>Rychle do obchodu</h2>
+  <div class="tiles">${S.stores.map(s=>`<a class="tile sm" href="${esc(s.u)}" target="_blank" rel="noopener"><strong>${esc(s.n)}</strong></a>`).join('')}</div>`;
 }
 function shop(){
   const g={};let save_=0;
@@ -156,19 +246,21 @@ function shop(){
   :'<p class="empty">Seznam je prázdný. Přidejte položku a u každé vyplňte ceny v obchodech – aplikace ji zařadí k tomu nejlevnějšímu.</p>'}`;
 }
 function cal(){
+  const AE=allEv();
   const off=(new Date(V.y,V.m,1).getDay()+6)%7,n=new Date(V.y,V.m+1,0).getDate(),today=key(new Date());
   let c=['Po','Út','St','Čt','Pá','So','Ne'].map(d=>`<div class="h">${d}</div>`).join('')+'<i></i>'.repeat(off);
   for(let d=1;d<=n;d++){
-    const k=V.y+'-'+p2(V.m+1)+'-'+p2(d),ev=S.events.filter(e=>e.d===k);
+    const k=V.y+'-'+p2(V.m+1)+'-'+p2(d),ev=AE.filter(e=>e.d===k);
     c+=`<button class="day${k===V.sel?' sel':''}${k===today?' today':''}" data-a="sel" data-k="${k}">${d}<span>${ev.slice(0,3).map(e=>`<b class="w-${e.w}"></b>`).join('')}</span></button>`;
   }
-  const evs=S.events.filter(e=>e.d===V.sel).sort((a,b)=>(a.t||'').localeCompare(b.t||''));
+  const evs=AE.filter(e=>e.d===V.sel).sort((a,b)=>(a.t||'').localeCompare(b.t||''));
   const lbl=new Date(V.sel+'T12:00').toLocaleDateString('cs-CZ',{weekday:'long',day:'numeric',month:'long'});
   return `<div class="mh"><button class="ghost" data-a="mon" data-d="-1">Předchozí</button><strong>${MON[V.m]} ${V.y}</strong><button class="ghost" data-a="mon" data-d="1">Další</button></div>
   <div class="cal">${c}</div>
+  ${CFG.gcid?`<p><button class="ghost" data-a="gsync">Načíst Google kalendář</button></p>`:''}
   <h2>${lbl}</h2>
   <form class="add" id="fe" style="flex-wrap:wrap"><input id="et" placeholder="Událost" required><input id="etm" type="time" aria-label="Čas"><select id="ew"><option value="ab">${esc(who('ab'))}</option><option value="a">${esc(S.names.a)}</option><option value="b">${esc(S.names.b)}</option></select><button class="btn">Přidat</button></form>
-  ${evs.length?evs.map(e=>`<div class="card row" style="border-top:1px solid var(--line)"><span class="tag w-${e.w}">${esc(who(e.w))}</span><span class="t">${e.t?e.t+' · ':''}${esc(e.n)}</span><button class="del" data-a="rme" data-i="${e.id}" aria-label="Smazat">✕</button></div>`).join(''):'<p class="empty">V tento den nic není.</p>'}`;
+  ${evs.length?evs.map(e=>`<div class="card row" style="border-top:1px solid var(--line)"><span class="tag w-${e.w}">${esc(who(e.w))}</span><span class="t">${e.t?e.t+' · ':''}${esc(e.n)}</span>${e.g?'<small class="pr">Google</small>':'<button class="del" data-a="rme" data-i="'+e.id+'" aria-label="Smazat">✕</button>'}</div>`).join(''):'<p class="empty">V tento den nic není.</p>'}`;
 }
 function tasks(){
   const l=[...S.tasks].sort((a,b)=>a.done-b.done);
@@ -190,14 +282,24 @@ function settings(){
   <p class="sum">Data zůstávají v prohlížeči. Pro sdílení s manželkou vložte na obou zařízeních stejný GitHub token (oprávnění „gist“); data se uloží do soukromého gistu.</p>
   <label class="f">GitHub token<input id="tk" type="password" value="${esc(CFG.token)}" autocomplete="off"></label>
   <label class="f">ID gistu (vyplní se samo po první synchronizaci)<input id="gi" value="${esc(CFG.gist)}"></label>
-  <p><button class="btn" data-a="savecfg">Uložit a synchronizovat</button></p></div>
+  <p><button class="btn" data-a="savecfg">Uložit a synchronizovat</button> <button class="ghost" data-a="link">Zkopírovat odkaz pro druhého</button></p></div>
+  <div class="card"><h3>Google kalendář</h3>
+  <p class="sum">Události z vašich kalendářů v Googlu se jen čtou a zobrazí se oběma. Každý je načte na svém zařízení tlačítkem v kalendáři.</p>
+  <label class="f">Google Client ID<input id="gc" value="${esc(CFG.gcid||'')}" autocomplete="off"></label>
+  <label class="f">Toto zařízení patří<select id="me"><option value="a" ${CFG.me!=='b'?'selected':''}>${esc(S.names.a)}</option><option value="b" ${CFG.me==='b'?'selected':''}>${esc(S.names.b)}</option></select></label>
+  <details style="margin-top:10px"><summary>Jak získat Client ID</summary><ol>
+  <li>Na console.cloud.google.com vytvořte projekt a v části API a služby zapněte Google Calendar API.</li>
+  <li>Nastavte obrazovku souhlasu: typ Externí, stav Testování, a přidejte oba e-maily jako testovací uživatele.</li>
+  <li>Pověření → Vytvořit pověření → ID klienta OAuth → Webová aplikace. Do Autorizovaných zdrojů JavaScriptu zadejte adresu této aplikace bez cesty (např. https://marenaar.github.io).</li>
+  <li>Zkopírované Client ID vložte sem. Při přihlášení se zobrazí varování o neověřené aplikaci: zvolte Rozšířené a pokračujte.</li></ol></details>
+  <p><button class="btn" data-a="savecfg">Uložit nastavení</button> <button class="ghost" data-a="gsync">Načíst Google kalendář</button></p></div>
   <div class="card"><h3>Záloha</h3><p>
   <button class="ghost" data-a="exp">Stáhnout zálohu</button>
   <label class="ghost" style="cursor:pointer">Nahrát zálohu<input type="file" id="imp" accept=".json" hidden></label></p></div>`;
 }
-const TABS=[['shop','Nákup',shop],['cal','Kalendář',cal],['tasks','Úkoly',tasks],['stores','Obchody',stores],['set','Nastavení',settings]];
+const TABS=[['home','Domů',home],['shop','Nákup',shop],['cal','Kalendář',cal],['tasks','Úkoly',tasks],['stores','Obchody',stores],['set','Nastavení',settings]];
 function render(){
-  $('#nav').innerHTML=TABS.map(t=>`<button data-a="tab" data-t="${t[0]}" class="${t[0]===tab?'on':''}">${t[1]}</button>`).join('');
+  $('#nav').innerHTML=tab==='home'?'':TABS.map(t=>`<button data-a="tab" data-t="${t[0]}" class="${t[0]===tab?'on':''}">${t[1]}</button>`).join('');
   $('#main').innerHTML=TABS.find(t=>t[0]===tab)[2]();
 }
 
@@ -205,7 +307,8 @@ function render(){
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b)return;
   const a=b.dataset.a,i=b.dataset.i;
-  if(a==='tab'){tab=b.dataset.t;render()}
+  if(a==='tab'){tab=b.dataset.t;render();scrollTo(0,0)}
+  else if(a==='goday'){const d=new Date();V={y:d.getFullYear(),m:d.getMonth(),sel:key(d)};tab='cal';render();scrollTo(0,0)}
   else if(a==='chk'){const it=S.items.find(x=>x.id===i);it.done=b.checked;save()}
   else if(a==='rm'){S.items=S.items.filter(x=>x.id!==i);save()}
   else if(a==='clear'){S.items=S.items.filter(x=>!x.done);save()}
@@ -222,7 +325,12 @@ document.addEventListener('click',e=>{
   else if(a==='rms'){S.stores=S.stores.filter(x=>x.id!==i);save()}
   else if(a==='savecfg'){
     S.names.a=$('#na').value.trim()||'Já';S.names.b=$('#nb').value.trim()||'Manželka';
-    CFG.token=$('#tk').value.trim();CFG.gist=$('#gi').value.trim();saveCfg();persist();sync(true).then(render)
+    CFG.token=$('#tk').value.trim();CFG.gist=$('#gi').value.trim();CFG.gcid=$('#gc').value.trim();CFG.me=$('#me').value;saveCfg();persist();sync(true).then(render)
+  }
+  else if(a==='gsync')gImport();
+  else if(a==='link'){
+    const u=location.origin+location.pathname+'#cfg='+btoa(JSON.stringify({t:CFG.token,g:CFG.gist,c:CFG.gcid||''}));
+    (navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>status('Odkaz zkopírován, pošlete ho jen soukromě'),()=>prompt('Zkopírujte odkaz:',u));
   }
   else if(a==='exp'){
     const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));
@@ -244,11 +352,16 @@ $('#dlg').addEventListener('close',()=>{
 document.addEventListener('change',e=>{
   if(e.target.id!=='imp'||!e.target.files[0])return;
   const r=new FileReader();
-  r.onload=()=>{try{const D=JSON.parse(r.result);if(!D.items||!D.stores)throw 0;S=D;save()}catch(x){alert('Soubor se nepodařilo načíst.')}};
+  r.onload=()=>{try{const D=JSON.parse(r.result);if(!D.items||!D.stores)throw 0;const n=Date.now();COLS.forEach(c=>(D[c]=D[c]||[]).forEach(r=>r.m=n));S=D;S.del=S.del||{};S.g=S.g||{};mkSnap();save()}catch(x){alert('Soubor se nepodařilo načíst.')}};
   r.readAsText(e.target.files[0]);
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync(false)});
 
+if(location.hash.startsWith('#cfg=')){
+  try{const o=JSON.parse(atob(location.hash.slice(5)));CFG={...CFG,token:o.t,gist:o.g,gcid:o.c,me:'b'};saveCfg()}catch(e){}
+  history.replaceState(null,'',location.pathname);
+}
+setInterval(()=>{if(!document.hidden&&CFG.token)sync(false)},60000);
 render();
 sync(false);
 </script>
