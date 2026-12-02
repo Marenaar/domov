@@ -1,0 +1,9 @@
+{
+  "name": "domov",
+  "private": true,
+  "type": "module",
+  "description": "Domácí aplikace bez build kroku. package.json slouží jen ke spuštění testů (npm test), závislosti nemá.",
+  "scripts": {
+    "test": "node --test"
+  }
+}

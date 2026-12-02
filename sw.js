@@ -2,8 +2,12 @@
    Vlastní soubory: nejdřív síť (ať se nová verze projeví hned), bez sítě z mezipaměti.
    Písmo z Google Fonts: nejdřív mezipaměť.
    API GitHubu a Googlu se nikdy neukládají. */
-const CACHE = 'domov-v1';
-const SHELL = ['./', 'index.html', 'recepty.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'domov-v2';
+const SHELL = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
+  'css/app.css', 'css/mobile.css',
+  'js/main.js', 'js/util.js', 'js/model.js', 'js/store.js', 'js/ui.js', 'js/sync.js', 'js/google.js', 'js/ingredients.js',
+  'js/views/home.js', 'js/views/shop.js', 'js/views/calendar.js', 'js/views/tasks.js', 'js/views/recipes.js',
+  'js/views/stores.js', 'js/views/settings.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

@@ -2,7 +2,7 @@
 
 Domácí webová aplikace pro dva lidi (já + manželka): sdílený nákupní seznam řazený podle nejlevnějšího obchodu, společný kalendář, úkoly, recepty a rychlé odkazy do obchodů.
 
-Aplikace je čisté HTML + CSS + JavaScript (`index.html` + doplněk `recepty.js`). Nemá build krok ani závislosti, hostuje se zdarma na GitHub Pages a dá se nainstalovat na plochu jako PWA (funguje i offline).
+Aplikace je čisté HTML + CSS + JavaScript rozdělený do ES modulů (`js/`). Nemá build krok ani závislosti, hostuje se zdarma na GitHub Pages a dá se nainstalovat na plochu jako PWA (funguje i offline).
 
 **Repozitář:** https://github.com/Marenaar/domov
 
@@ -28,7 +28,9 @@ Aplikace je čisté HTML + CSS + JavaScript (`index.html` + doplněk `recepty.js
 2. Aplikace pak poběží na `https://marenaar.github.io/domov/`.
 3. Otevři ji na telefonu a přidej na plochu (Přidat na plochu / Instalovat). Díky `manifest.json` a service workeru (`sw.js`) má aplikace vlastní ikonu a otevře se i bez připojení; změny provedené offline se odešlou, jakmile je zařízení zase online.
 
-Lokálně stačí otevřít `index.html` v prohlížeči (service worker se registruje jen na `https://`).
+Lokálně spusť v kořeni repozitáře jednoduchý server, např. `python3 -m http.server 8000`, a otevři `http://localhost:8000`. Přímé otevření `index.html` ze souboru nefunguje, protože prohlížeč nenačte ES moduly z `file://`. Service worker se registruje jen na `https://`.
+
+**Testy:** `npm test` (potřebuje jen Node 20+, žádné balíčky). Na GitHubu je spouští workflow `.github/workflows/test.yml` při každém pushi.
 
 ---
 
@@ -69,18 +71,25 @@ V **Nastavení → Záloha** lze stáhnout celý stav jako JSON (`domov-RRRR-MM-
 
 | Soubor | Obsah |
 |---|---|
-| `index.html` | Jádro aplikace: stav, synchronizace, Google, pohledy Domů / Nákup / Kalendář / Úkoly / Obchody / Nastavení. |
-| `recepty.js` | Doplněk: mobilní a tabletový vzhled (spodní lišta, dotykové cíle, safe-area), záložka Recepty, přejetí prstem v kalendáři. |
+| `index.html` | Jen kostra stránky (hlavička, navigace, dialogy) a načtení `js/main.js`. |
+| `css/app.css`, `css/mobile.css` | Základní vzhled a mobilní/tabletový vzhled (spodní lišta, dotykové cíle, safe-area). |
+| `js/main.js` | Vstupní bod: poskládá záložky v pořadí navigace a spustí synchronizaci. |
+| `js/model.js` | Čistá logika stavu: výchozí data, `stamp()`, `merge()`, `prune()`, záloha, `allEvents()`, `best()`. Bez DOM, testuje se v Node. |
+| `js/ingredients.js` | Převod surovin z receptu na položky nákupu (`parseIng()`, `stem()`, `toShopping()`). Bez DOM, testuje se v Node. |
+| `js/store.js` | Stav `S` a nastavení `CFG` v `localStorage`, `save()` a háčky pro vykreslení a synchronizaci. |
+| `js/ui.js` | `render()`, registr záložek `TABS`, akce tlačítek přes `on('nazev', fn)`, `status()`, `toast()`. |
+| `js/sync.js` | Synchronizace přes GitHub Gist (zámek proti souběhu, příznak `dirty`). |
+| `js/google.js` | Import z Google Kalendáře. |
+| `js/views/*.js` | Jednotlivé záložky: `home`, `shop`, `calendar`, `tasks`, `recipes`, `stores`, `settings`. |
+| `tests/*.test.js` | Testy (`node --test`). `sw.test.js` hlídá, že service worker ukládá všechny soubory z `js/` a `css/`. |
 | `manifest.json`, `sw.js`, `icon-*.png` | PWA: instalace na plochu a offline režim. |
 
-V `index.html`:
+Konvence:
 
-- **Stav:** objekt `S` (`stores`, `items`, `events`, `tasks`, `recipes`, `names`, `del`, `g`, `updated`), konfigurace `CFG` (token, gist, Client ID, `me`).
-- **Synchronizace:** `stamp()`, `merge()` a `prune()` (slučování a úklid náhrobků), `pull()` / `push()` / `sync()` (komunikace s Gist API, zámek proti souběhu, příznak `dirty`).
-- **Google:** `gAuth()` a `gImport()` (OAuth přes Google Identity Services, stránkování).
-- **Pohledy:** funkce `home()`, `shop()`, `cal()`, `tasks()`, `stores()`, `settings()` vracejí HTML, `render()` je vykreslí.
-- **Rozšiřitelnost:** doplňky se zapojují přes pole `COLS` (synchronizované kolekce), `TABS` (záložky), `TILES` (dlaždice na úvodní stránce) a objekt `IC` (ikony). První `render()` a `sync()` se spouští až po `DOMContentLoaded`, tedy po načtení všech doplňků.
-- **Události:** jeden globální `click` listener s atributy `data-a` a `data-i`, plus `submit` a `change` listenery.
+- **Stav:** objekt `S` (`stores`, `items`, `events`, `tasks`, `recipes`, `names`, `del`, `g`, `updated`), konfigurace `CFG` (token, gist, Client ID, `me`). Ostatní moduly čtou `S` z `store.js`, celý ho nahrazuje jen `replaceState()`.
+- **Změna dat:** upravit `S` a zavolat `save()`. To orazítkuje změněné záznamy, uloží je, překreslí a naplánuje synchronizaci.
+- **Pohled:** soubor v `js/views/` s default exportem `{id, label, icon, view, tile?}`. `view()` vrací HTML (uživatelský text vždy přes `esc()`). Tlačítka mají `data-a="akce"` a `data-i="id"`, obsluha se registruje přes `on('akce', (tlačítko, id) => …)`, formuláře přes `onSubmit('idFormuláře', fn)`.
+- **Nový soubor** je potřeba přidat do `SHELL` v `sw.js` (hlídá to test) a při změně souborů zvýšit `CACHE`.
 - **Vzhled:** CSS proměnné v `:root`, automatický tmavý režim přes `prefers-color-scheme`.
 
 ---
