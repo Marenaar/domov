@@ -14,8 +14,8 @@ test('outgoing: po odeslání nic, po změně jen změněné', ()=>{
   const S=st(),known={};
   markSent(outgoing(S,known),known);
   assert.equal(outgoing(S,known).length,0);
-  S.items[0].m=200;S.namesM=300;S.g.a={at:400,ev:[]};
-  assert.deepEqual(outgoing(S,known).map(r=>r.id),['i1','meta:names','g:a']);
+  S.items[0].m=200;S.g.a={at:400,ev:[]};
+  assert.deepEqual(outgoing(S,known).map(r=>r.id),['i1','g:a']);
 });
 
 test('applyRows: novější ze serveru vyhrává, starší ne, náhrobek maže', ()=>{
@@ -35,18 +35,11 @@ test('applyRows: novější ze serveru vyhrává, starší ne, náhrobek maže',
   assert.equal(S.del.i2,150);
   assert.equal(S.stores[0].n,'A');
   assert.equal(S.recipes[0].n,'Palačinky');
-  assert.deepEqual(S.names,{a:'Martin',b:'Jana'});
-  assert.equal(S.namesM,500);
+  assert.deepEqual(S.names,{a:'Já',b:'Ona'});   // starý řádek meta:names se ignoruje, jména jsou přezdívky
   assert.equal(S.g.b.ev.length,1);
   assert.equal(known.i1,200);
   // co přišlo ze serveru, se neodesílá zpět; místní novější ano
   const out=outgoing(S,known).map(r=>r.id);
   assert.ok(!out.includes('i1')&&!out.includes('i2')&&!out.includes('meta:names')&&!out.includes('g:b'));
   assert.ok(out.includes('x'));
-});
-
-test('applyRows: starší jména ze serveru nepřepíší místní', ()=>{
-  const S=st();S.namesM=900;
-  applyRows(S,[{id:'meta:names',coll:'meta',data:{a:'X',b:'Y'},m:500,deleted:false}],{},1000);
-  assert.deepEqual(S.names,{a:'Já',b:'Ona'});
 });

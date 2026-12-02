@@ -3,7 +3,7 @@ import {$,esc,key} from '../util.js';
 import {S,CFG,save,saveCfg,persist,replaceState,getSnap,resnap} from '../store.js';
 import {fromBackup,merge} from '../model.js';
 import {on,onSubmit,render,status} from '../ui.js';
-import {sync,pending,auth,signIn,signOut,createHousehold,invite} from '../sync.js';
+import {sync,pending,auth,signIn,signOut,createHousehold,invite,setNickname} from '../sync.js';
 import {readGist} from '../gist.js';
 import {gcid} from '../google.js';
 
@@ -19,7 +19,9 @@ function account(){
   <p><button class="btn" data-a="mkhh">Založit domácnost</button> <button class="ghost" data-a="sbretry">Zkontrolovat pozvánku</button> <button class="ghost" data-a="signout">Odhlásit</button></p>`;
   const mem=A.members.map(m=>`<div class="row"><span class="t">${pn(m.person)}</span><small class="pr">${esc(m.email||'')}</small></div>`).join('');
   const inv=A.invites.map(m=>`<div class="row"><span class="t">${pn(m.person)} (pozvánka čeká)</span><small class="pr">${esc(m.email)}</small></div>`).join('');
-  return who+`<div>${mem}${inv}</div>
+  const me=A.members.find(m=>m.person===A.person)||{};
+  return who+`<form class="add" id="fnick"><input id="nick" value="${esc(me.nickname||'')}" maxlength="40" required autocomplete="off" aria-label="Moje přezdívka" placeholder="Moje přezdívka"><button class="btn">Uložit přezdívku</button></form>
+  <div>${mem}${inv}</div>
   ${A.members.length<2?`<form class="add" id="finv" style="margin-top:10px"><input id="ie" type="email" placeholder="E-mail Google účtu partnera" required autocomplete="off"><button class="btn">Pozvat</button></form>`:''}
   <p><button class="ghost" data-a="signout">Odhlásit</button></p>`;
 }
@@ -32,11 +34,7 @@ function migration(){
 }
 
 function view(){
-  return `<div class="card"><h3>Jména</h3>
-  <label class="f">První osoba<input id="na" value="${esc(S.names.a)}"></label>
-  <label class="f">Druhá osoba<input id="nb" value="${esc(S.names.b)}"></label>
-  <p><button class="btn" data-a="savecfg">Uložit jména</button></p></div>
-  <div class="card"><h3>Sdílení mezi zařízeními</h3>
+  return `<div class="card"><h3>Účet a sdílení</h3>
   ${account()}</div>
   ${migration()}
   <div class="card"><h3>Google kalendář</h3>
@@ -55,8 +53,6 @@ function view(){
 }
 
 on('savecfg',()=>{
-  const n={a:$('#na').value.trim()||'Já',b:$('#nb').value.trim()||'Manželka'};
-  if(n.a!==S.names.a||n.b!==S.names.b){S.names=n;S.namesM=Date.now()}
   CFG.gcid=$('#gc').value.trim();if($('#me'))CFG.me=$('#me').value;saveCfg();persist();render();sync();
   status('Nastavení uloženo');
 });
@@ -66,11 +62,12 @@ on('signin',act(signIn));
 on('signout',act(signOut));
 on('mkhh',act(createHousehold));
 on('sbretry',()=>location.reload());
+onSubmit('fnick',act(async()=>{await setNickname($('#nick').value.trim());status('Přezdívka uložena')}));
 onSubmit('finv',act(async()=>{await invite($('#ie').value.trim());status('Pozvánka uložena. Partner se teď přihlásí svým Google účtem.')}));
 on('migrate',act(async()=>{
   status('Stahuji data z gistu…');
-  const R=await readGist(CFG.token,CFG.gist),before=JSON.stringify(S.names);
-  merge(S,R);if(JSON.stringify(S.names)!==before||R.names)S.namesM=Date.now();
+  const R=await readGist(CFG.token,CFG.gist);
+  merge(S,R);
   resnap();persist(false);render();
   await sync();
   if(pending())throw new Error('data se nepodařilo odeslat, token zůstává – zkuste to znovu');
@@ -92,4 +89,4 @@ document.addEventListener('change',e=>{
   r.readAsText(e.target.files[0]);e.target.value='';
 });
 
-export default {id:'set',label:'Nastavení',icon:'⚙️',view,tile:{o:6,h:'Nastavení',sm:()=>'Jména, sdílení, záloha'}};
+export default {id:'set',label:'Nastavení',icon:'⚙️',view,tile:{o:6,h:'Nastavení',sm:()=>'Účet, sdílení, záloha'}};

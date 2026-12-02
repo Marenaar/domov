@@ -9,9 +9,17 @@ begin if not coalesce(ok, false) then raise exception 'TEST SELHAL: %', msg; end
 set role authenticated;
 
 -- Martin založí domácnost a pozve manželku
-select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'Martin@example.com');
+select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-00000000000a', 'email', 'Martin@example.com',
+  'user_metadata', json_build_object('full_name', 'Martin Procházka'))::text, false);
 select pg_temp.check(public.create_household() is not null, 'create_household');
 select pg_temp.check(public.create_household() = public.my_household(), 'druhé založení vrátí stejnou domácnost');
+select pg_temp.check((public.my_info() -> 'members' -> 0 ->> 'nickname') = 'Martin', 'výchozí přezdívka z Google jména');
+select public.set_nickname('  Marťa ');
+select pg_temp.check((public.my_info() -> 'members' -> 0 ->> 'nickname') = 'Marťa', 'set_nickname');
+do $$ begin
+  perform public.set_nickname('');
+  raise exception 'prázdná přezdívka měla selhat';
+exception when others then if sqlerrm not like '%1 až 40%' then raise; end if; end $$;
 select public.invite('Zena@Example.com');
 select pg_temp.check((public.my_info() -> 'invites' -> 0 ->> 'person') = 'b', 'pozvánka pro osobu b');
 select pg_temp.check(public.push_records('[{"id":"i1","coll":"items","data":{"id":"i1","n":"mléko"},"m":100},
@@ -20,6 +28,10 @@ select pg_temp.check(public.push_records('[{"id":"i1","coll":"items","data":{"id
 -- Cizí uživatel nic nevidí a nic nezapíše
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c', 'cizi@example.com');
 select pg_temp.check(public.accept_invite() is null, 'cizí nemá pozvánku');
+do $$ begin
+  perform public.set_nickname('hack');
+  raise exception 'cizí neměl nastavit přezdívku';
+exception when others then if sqlerrm not like '%domácnosti%' then raise; end if; end $$;
 select pg_temp.check((select count(*) from public.pull_records()) = 0, 'cizí nic nestáhne');
 select pg_temp.check((select count(*) from public.records) = 0, 'cizí nic nepřečte přímo');
 do $$ begin
@@ -37,6 +49,8 @@ exception when insufficient_privilege then null; end $$;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b', 'zena@example.com');
 select pg_temp.check(public.accept_invite() is not null, 'přijetí pozvánky');
 select pg_temp.check((public.my_info() ->> 'person') = 'b', 'manželka je osoba b');
+select pg_temp.check((public.my_info() -> 'members' -> 1 ->> 'nickname') = 'zena', 'výchozí přezdívka z e-mailu');
+select pg_temp.check((public.my_info() -> 'members' -> 0 ->> 'nickname') = 'Marťa', 'vidí přezdívku partnera');
 select pg_temp.check(jsonb_array_length(public.my_info() -> 'members') = 2, 'dva členové');
 select pg_temp.check(jsonb_array_length(public.my_info() -> 'invites') = 0, 'pozvánka spotřebována');
 select pg_temp.check((select count(*) from public.pull_records()) = 2, 'manželka stáhne 2 záznamy');

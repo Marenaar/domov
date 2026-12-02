@@ -23,6 +23,9 @@ create table if not exists public.members (
   unique (household_id, person)     -- osoba 'a' i 'b' je v domácnosti jen jednou
 );
 
+-- přezdívka člena (zobrazuje se místo „Já“ / „Manželka“); mění si ji každý sám
+alter table public.members add column if not exists nickname text check (length(nickname) <= 40);
+
 create table if not exists public.invites (
   household_id uuid not null references public.households on delete cascade,
   email text not null,
@@ -76,6 +79,14 @@ language sql stable set search_path = '' as $$
   select lower(coalesce(auth.jwt() ->> 'email', ''))
 $$;
 
+-- výchozí přezdívka: křestní jméno z Google účtu, jinak část e-mailu před @
+create or replace function public.default_nickname() returns text
+language sql stable set search_path = '' as $$
+  select left(coalesce(
+    nullif(split_part(coalesce(auth.jwt() -> 'user_metadata' ->> 'full_name', auth.jwt() -> 'user_metadata' ->> 'name', ''), ' ', 1), ''),
+    nullif(split_part(public.my_email(), '@', 1), ''), 'Já'), 40)
+$$;
+
 -- Založí domácnost (přihlášený je osoba 'a'). Pokud už v nějaké je, vrátí ji.
 create or replace function public.create_household() returns uuid
 language plpgsql security definer set search_path = '' as $$
@@ -85,7 +96,7 @@ begin
   h := public.my_household();
   if h is not null then return h; end if;
   insert into public.households default values returning id into h;
-  insert into public.members (household_id, user_id, person, email) values (h, auth.uid(), 'a', public.my_email());
+  insert into public.members (household_id, user_id, person, email, nickname) values (h, auth.uid(), 'a', public.my_email(), public.default_nickname());
   return h;
 end $$;
 
@@ -98,7 +109,7 @@ begin
   if public.my_household() is not null then return public.my_household(); end if;
   select * into inv from public.invites where email = public.my_email() and public.my_email() <> '' order by created_at limit 1;
   if not found then return null; end if;
-  insert into public.members (household_id, user_id, person, email) values (inv.household_id, auth.uid(), inv.person, public.my_email());
+  insert into public.members (household_id, user_id, person, email, nickname) values (inv.household_id, auth.uid(), inv.person, public.my_email(), public.default_nickname());
   delete from public.invites where household_id = inv.household_id and email = inv.email;
   return inv.household_id;
 end $$;
@@ -124,11 +135,20 @@ language sql stable security definer set search_path = '' as $$
     'household', public.my_household(),
     'email', public.my_email(),
     'person', (select person from public.members where user_id = auth.uid()),
-    'members', coalesce((select jsonb_agg(jsonb_build_object('person', person, 'email', email) order by person)
+    'members', coalesce((select jsonb_agg(jsonb_build_object('person', person, 'email', email, 'nickname', nickname) order by person)
                          from public.members where household_id = public.my_household()), '[]'::jsonb),
     'invites', coalesce((select jsonb_agg(jsonb_build_object('person', person, 'email', email))
                          from public.invites where household_id = public.my_household()), '[]'::jsonb))
 $$;
+
+-- Nastaví přezdívku přihlášeného uživatele (1–40 znaků).
+create or replace function public.set_nickname(p_nickname text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if public.my_household() is null then raise exception 'nejste v žádné domácnosti'; end if;
+  if length(trim(coalesce(p_nickname, ''))) not between 1 and 40 then raise exception 'přezdívka musí mít 1 až 40 znaků'; end if;
+  update public.members set nickname = trim(p_nickname) where user_id = auth.uid();
+end $$;
 
 -- Uloží změněné záznamy. Starší verze záznamu nepřepíše novější (porovnává se m).
 -- rows = [{id, coll, data, m, deleted}], nejvýš 2000 najednou.
@@ -163,9 +183,9 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 revoke all on function public.my_household(), public.create_household(), public.accept_invite(),
-  public.invite(text), public.my_info(), public.push_records(jsonb), public.pull_records(timestamptz, text, int) from public, anon;
+  public.invite(text), public.my_info(), public.set_nickname(text), public.push_records(jsonb), public.pull_records(timestamptz, text, int) from public, anon;
 grant execute on function public.my_household(), public.create_household(), public.accept_invite(),
-  public.invite(text), public.my_info(), public.push_records(jsonb), public.pull_records(timestamptz, text, int) to authenticated;
+  public.invite(text), public.my_info(), public.set_nickname(text), public.push_records(jsonb), public.pull_records(timestamptz, text, int) to authenticated;
 
 -- Realtime: druhé zařízení se o změně dozví hned (respektuje pravidlo pro čtení výše).
 do $$ begin
