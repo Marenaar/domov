@@ -1,12 +1,12 @@
 /* Service worker pro Domov: offline režim a instalace na plochu.
-   Vlastní soubory: nejdřív síť (ať se nová verze projeví hned), bez sítě z mezipaměti.
+   Vlastní soubory: nejdřív síť, vždy ověřená u serveru (ať se nová verze projeví hned), bez sítě z mezipaměti.
    Písmo z Google Fonts a knihovna Supabase z jsDelivr (pevná verze): nejdřív mezipaměť.
    API Supabase, GitHubu a Googlu se nikdy neukládají. */
-const CACHE = 'domov-v4';
+const CACHE = 'domov-v5';
 const SHELL = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
   'css/app.css', 'css/mobile.css',
   'js/main.js', 'js/config.js', 'js/util.js', 'js/model.js', 'js/store.js', 'js/ui.js', 'js/sync.js', 'js/records.js',
-  'js/gist.js', 'js/google.js', 'js/ingredients.js', 'js/icons.js',
+  'js/gist.js', 'js/google.js', 'js/ingredients.js', 'js/icons.js', 'js/refresh.js',
   'js/views/home.js', 'js/views/shop.js', 'js/views/calendar.js', 'js/views/tasks.js', 'js/views/recipes.js',
   'js/views/stores.js', 'js/views/settings.js'];
 
@@ -29,7 +29,8 @@ self.addEventListener('fetch', e => {
 
   if (url.origin === location.origin) {
     e.respondWith(
-      fetch(req)
+      /* no-cache: ověřit u serveru, ať se po obnovení vždy načte nejnovější verze (ne stará z mezipaměti prohlížeče) */
+      (req.mode === 'navigate' ? fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }) : fetch(req, { cache: 'no-cache' }))
         .then(res => {
           if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
           return res;

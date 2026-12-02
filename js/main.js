@@ -3,6 +3,7 @@
 import {TABS,render} from './ui.js';
 import {startSync} from './sync.js';
 import './google.js';
+import './refresh.js';
 import home from './views/home.js';
 import shop from './views/shop.js';
 import cal from './views/calendar.js';
