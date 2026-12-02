@@ -18,7 +18,7 @@ Aplikace je čisté HTML + CSS + JavaScript rozdělený do ES modulů (`js/`). N
 | **Úkoly** | Jednoduchý seznam s přiřazením osoby a odškrtáváním. |
 | **Recepty** | Recepty se surovinami, postupem a odkazem na zdroj, oblíbené nahoře, hledání podle názvu i suroviny. Zaškrtnuté suroviny jdou jedním klepnutím na nákupní seznam: „2 vejce“ se přidá jako *vejce × 2*, „500 g mouky“ jako *mouky (500 g)*. Co už na seznamu je (i v jiném pádě, např. mouka/mouky), se nepřidá podruhé. |
 | **Obchody** | Odkazy na Albert, Lidl, Kaufland, Billa, Penny, Tesco, Rohlík.cz a Globus, plus Kupi.cz s akčními letáky. Obchody lze přidávat a mazat. |
-| **Nastavení** | Jména osob, sdílení mezi zařízeními, Google Client ID, záloha a obnova dat. |
+| **Nastavení** | Přihlášení, vlastní přezdívka, pozvání partnera, Google Client ID, záloha a obnova dat. |
 
 ---
 
@@ -38,6 +38,7 @@ Lokálně spusť v kořeni repozitáře jednoduchý server, např. `python3 -m h
 
 - **Lokálně:** data jsou v `localStorage` prohlížeče (klíč `domov`), nastavení v `domov-cfg`, stav synchronizace v `domov-sb`. Aplikace funguje i bez přihlášení a bez sítě.
 - **Sdílení mezi zařízeními:** přes **Supabase** (Postgres). Každý se přihlásí svým Google účtem, oba jste členy jedné „domácnosti“ a databáze pustí ke každé domácnosti jen její členy (Row Level Security). V prohlížeči není žádný token s přístupem k ničemu jinému.
+- **Jména:** každý si po přihlášení nastaví svou přezdívku (Nastavení → Účet a sdílení). Výchozí je křestní jméno z Google účtu. Přezdívky se ukládají u členů domácnosti a aplikace je používá všude, kde dřív byla „Já“ a „Manželka“.
 - **Data v databázi:** tabulka `records`, jeden řádek na záznam (položka, událost, úkol, recept, obchod, jména, události z Googlu). Smazaný záznam zůstane jako náhrobek (`deleted`), aby se nevrátil z druhého zařízení.
 - **Slučování změn:** každý záznam má časové razítko poslední úpravy `m`, vyhrává novější. Databáze starší verzí novější nepřepíše (funkce `push_records`).
 - **Kdy se synchronizuje:** po každé změně (se zpožděním 1,5 s), hned když druhé zařízení něco změní (Supabase Realtime), při návratu na záložku, po obnovení připojení a každých 60 s. Stahují se jen záznamy změněné od poslední synchronizace.
@@ -109,7 +110,7 @@ V **Nastavení → Záloha** lze stáhnout celý stav jako JSON (`domov-RRRR-MM-
 
 Konvence:
 
-- **Stav:** objekt `S` (`stores`, `items`, `events`, `tasks`, `recipes`, `names`, `del`, `g`, `updated`, `namesM`), konfigurace zařízení `CFG` (Client ID, `me`). Ostatní moduly čtou `S` z `store.js`, celý ho nahrazuje jen `replaceState()`.
+- **Stav:** objekt `S` (`stores`, `items`, `events`, `tasks`, `recipes`, `names`, `del`, `g`, `updated`), konfigurace zařízení `CFG` (Client ID, `me`). Ostatní moduly čtou `S` z `store.js`, celý ho nahrazuje jen `replaceState()`.
 - **Změna dat:** upravit `S` a zavolat `save()`. To orazítkuje změněné záznamy, uloží je, překreslí a naplánuje synchronizaci.
 - **Pohled:** soubor v `js/views/` s default exportem `{id, label, icon, view, tile?}`. `view()` vrací HTML (uživatelský text vždy přes `esc()`). Tlačítka mají `data-a="akce"` a `data-i="id"`, obsluha se registruje přes `on('akce', (tlačítko, id) => …)`, formuláře přes `onSubmit('idFormuláře', fn)`.
 - **Nový soubor** je potřeba přidat do `SHELL` v `sw.js` (hlídá to test) a při změně souborů zvýšit `CACHE`.

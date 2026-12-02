@@ -36,12 +36,19 @@ async function loadAccount(session){
   if(!session){stopRealtime();return}
   let info=await rpc('my_info');
   if(!info.household&&await rpc('accept_invite'))info=await rpc('my_info');
-  auth.acct=info;
+  auth.acct=info;applyNicknames();
   if(info.household){
     useHousehold(info.household);
     if(info.person&&CFG.me!==info.person){CFG.me=info.person;saveCfg()}
     startRealtime(info.household);
   }
+}
+/* jména v aplikaci = přezdívky členů domácnosti (každý si svou mění v Nastavení) */
+function applyNicknames(){
+  const A=auth.acct;if(!A||!A.household)return;
+  const before=JSON.stringify(S.names);
+  A.members.forEach(m=>{if(m.nickname&&(m.person==='a'||m.person==='b'))S.names[m.person]=m.nickname});
+  if(JSON.stringify(S.names)!==before){persist(false);if(!busyUI())render()}
 }
 function startRealtime(h){
   stopRealtime();
@@ -94,6 +101,7 @@ export function sync(){
     status('Synchronizuji…');
     try{
       await pull();await push();
+      auth.acct=await rpc('my_info');applyNicknames();   /* partner mohl změnit přezdívku */
       status('Synchronizováno '+new Date().toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'}));
     }catch(e){const n=pending();status('Chyba synchronizace ('+e.message+')'+(n?' – změny se odešlou později':''))}
   })().finally(()=>{busy=null;if(queued){queued=false;sync()}});
@@ -108,6 +116,7 @@ export async function signIn(){
 }
 export async function signOut(){if(sb){stopRealtime();await sb.auth.signOut()}auth.acct=null;render();sync()}
 export async function createHousehold(){await rpc('create_household');await refresh()}
+export async function setNickname(n){await rpc('set_nickname',{p_nickname:n});await refresh()}
 export async function invite(email){await rpc('invite',{p_email:email});await refresh()}
 export async function refresh(){const {data}=await sb.auth.getSession();await loadAccount(data.session);render();return sync()}
 
