@@ -1,6 +1,7 @@
 /* Kalendář: měsíční mřížka, události vybraného dne, přidávání a mazání, přejetí prstem mění měsíc. */
 import {esc,uid,key,p2,MON} from '../util.js';
-import {S,CFG,save,who} from '../store.js';
+import {S,save,who} from '../store.js';
+import {gcid} from '../google.js';
 import {allEvents} from '../model.js';
 import {on,onSubmit,render} from '../ui.js';
 
@@ -20,7 +21,7 @@ function view(){
   const lbl=new Date(V.sel+'T12:00').toLocaleDateString('cs-CZ',{weekday:'long',day:'numeric',month:'long'});
   return `<div class="mh"><button class="ghost" data-a="mon" data-d="-1">Předchozí</button><strong>${MON[V.m]} ${V.y}</strong><button class="ghost" data-a="mon" data-d="1">Další</button></div>
   <div class="cal">${c}</div>
-  ${CFG.gcid?`<p><button class="ghost" data-a="gsync">Načíst Google kalendář</button></p>`:''}
+  ${gcid()?`<p><button class="ghost" data-a="gsync">Načíst Google kalendář</button></p>`:''}
   <h2>${lbl}</h2>
   <form class="add" id="fe" style="flex-wrap:wrap"><input id="et" placeholder="Událost" required><input id="etm" type="time" aria-label="Čas"><select id="ew"><option value="ab">${esc(who('ab'))}</option><option value="a">${esc(S.names.a)}</option><option value="b">${esc(S.names.b)}</option></select><button class="btn">Přidat</button></form>
   ${evs.length?evs.map(e=>`<div class="card row" style="border-top:1px solid var(--line)"><span class="tag w-${e.w}">${esc(who(e.w))}</span><span class="t">${e.t?e.t+' · ':''}${esc(e.n)}</span>${e.g?'<small class="pr">Google</small>':'<button class="del" data-a="rme" data-i="'+e.id+'" aria-label="Smazat">✕</button>'}</div>`).join(''):'<p class="empty">V tento den nic není.</p>'}`;

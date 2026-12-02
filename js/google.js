@@ -3,10 +3,14 @@
 import {key,p2} from './util.js';
 import {S,CFG,save} from './store.js';
 import {status,on} from './ui.js';
+import {GOOGLE_CLIENT_ID} from './config.js';
+
+/* Client ID: hodnota z Nastavení na tomto zařízení, jinak výchozí z config.js */
+export const gcid=()=>CFG.gcid||GOOGLE_CLIENT_ID;
 
 function gAuth(){return new Promise((ok,no)=>{
   if(!window.google||!google.accounts)return no(new Error('skript Google se nenačetl'));
-  google.accounts.oauth2.initTokenClient({client_id:CFG.gcid,scope:'https://www.googleapis.com/auth/calendar.readonly',
+  google.accounts.oauth2.initTokenClient({client_id:gcid(),scope:'https://www.googleapis.com/auth/calendar.readonly',
     callback:r=>r.access_token?ok(r.access_token):no(new Error(r.error||'odmítnuto')),
     error_callback:e=>no(new Error(e.type||'chyba'))}).requestAccessToken();
 })}
@@ -21,7 +25,7 @@ export function toLocal(e){
 }
 
 export async function gImport(){
-  if(!CFG.gcid){alert('Nejdřív vyplňte Google Client ID v Nastavení.');return}
+  if(!gcid()){alert('Nejdřív vyplňte Google Client ID v Nastavení.');return}
   try{
     status('Načítám Google kalendář…');
     const tk=await gAuth(),H={Authorization:'Bearer '+tk};

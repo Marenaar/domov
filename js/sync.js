@@ -1,69 +1,132 @@
-/* Synchronizace přes soukromý GitHub Gist (soubor domov.json).
-   dirty = místní změny, které ještě nejsou v gistu (přežije i zavření aplikace). */
-import {lsGet,lsSet} from './util.js';
-import {S,CFG,hooks,persist,resnap,saveCfg,setCfg} from './store.js';
-import {merge,fp} from './model.js';
-import {render,status,busyUI,on} from './ui.js';
+/* Synchronizace přes Supabase.
+   Přihlášení Google účtem (Supabase Auth), data v tabulce records (viz supabase/schema.sql).
+   Postup synchronizace: stáhnout novinky od posledního kurzoru → sloučit → odeslat, co je místně novější.
+   Bez sítě nebo bez přihlášení aplikace funguje dál nad localStorage a změny se odešlou později. */
+import {lsJSON,lsSet} from './util.js';
+import {S,CFG,hooks,persist,resnap,saveCfg} from './store.js';
+import {outgoing,markSent,applyRows} from './records.js';
+import {render,status,busyUI} from './ui.js';
+import {SUPABASE_URL,SUPABASE_KEY} from './config.js';
 
-let dirty=lsGet('domov-dirty')==='1',rev=0,timer=null;
-function setDirty(v){dirty=v;if(v)rev++;lsSet('domov-dirty',v?'1':'')}
-hooks.touched=()=>setDirty(true);
-hooks.changed=()=>{clearTimeout(timer);if(CFG.token)timer=setTimeout(()=>sync(),1500)};
+const LIB='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/+esm';
+const PAGE=1000,CHUNK=500,OVERLAP=10000;
 
-async function gh(path,opt={}){
-  const r=await fetch('https://api.github.com'+path,{...opt,headers:{Authorization:'Bearer '+CFG.token,Accept:'application/vnd.github+json','Content-Type':'application/json'}});
-  if(!r.ok)throw new Error('GitHub '+r.status);return r.json();
+/* acct = výsledek my_info(): {household, email, person, members, invites}; null = nepřihlášen */
+export const auth={ready:false,configured:!!SUPABASE_KEY,acct:null,error:''};
+let sb=null,channel=null,timer=null;
+
+/* stav synchronizace tohoto zařízení: domácnost, kurzor stahování a co server má */
+let meta=lsJSON('domov-sb')||{};
+const saveMeta=()=>lsSet('domov-sb',JSON.stringify(meta));
+function useHousehold(h){if(meta.hh!==h){meta={hh:h,cursor:null,known:{}};saveMeta()}}
+
+async function client(){
+  if(!SUPABASE_KEY)return null;
+  if(!sb){
+    const {createClient}=await import(LIB);
+    sb=createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{flowType:'pkce',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
+  }
+  return sb;
 }
-/* vrací true, pokud gist neobsahuje vše, co máme místně (je potřeba odeslat) */
+async function rpc(name,args){const {data,error}=await sb.rpc(name,args);if(error)throw new Error(error.message);return data}
+
+/* načte účet; nového uživatele zkusí přidat do domácnosti podle pozvánky */
+async function loadAccount(session){
+  auth.acct=null;auth.error='';
+  if(!session){stopRealtime();return}
+  let info=await rpc('my_info');
+  if(!info.household&&await rpc('accept_invite'))info=await rpc('my_info');
+  auth.acct=info;
+  if(info.household){
+    useHousehold(info.household);
+    if(info.person&&CFG.me!==info.person){CFG.me=info.person;saveCfg()}
+    startRealtime(info.household);
+  }
+}
+function startRealtime(h){
+  stopRealtime();
+  channel=sb.channel('domov-'+h)
+    .on('postgres_changes',{event:'*',schema:'public',table:'records',filter:'household_id=eq.'+h},()=>schedule(300))
+    .subscribe();
+}
+function stopRealtime(){if(channel){sb.removeChannel(channel);channel=null}}
+
+const online=()=>!!(sb&&auth.acct&&auth.acct.household);
+function schedule(ms=1500){clearTimeout(timer);if(online())timer=setTimeout(()=>sync(),ms)}
+hooks.changed=()=>schedule();
+
 async function pull(){
-  if(!CFG.gist)return true;
-  const g=await gh('/gists/'+CFG.gist),f=g.files['domov.json'];if(!f)return true;
-  let c=f.content;if(f.truncated){const r=await fetch(f.raw_url);if(!r.ok)throw new Error('GitHub '+r.status);c=await r.text()}
-  const R=JSON.parse(c),before=JSON.stringify(S);
-  merge(S,R);resnap();persist(false);
+  const rows=[];
+  let since=meta.cursor?{srv:new Date(Date.parse(meta.cursor.srv)-OVERLAP).toISOString(),id:''}:null;
+  for(;;){
+    const page=await rpc('pull_records',{since_srv:since&&since.srv,since_id:since?since.id:'',lim:PAGE});
+    rows.push(...page);
+    if(page.length<PAGE)break;
+    const l=page[page.length-1];since={srv:l.srv,id:l.id};
+  }
+  if(!rows.length)return;
+  const before=JSON.stringify(S);
+  applyRows(S,rows,meta.known);resnap();persist(false);
+  const l=rows[rows.length-1];
+  if(!meta.cursor||l.srv>meta.cursor.srv||Date.parse(l.srv)>Date.parse(meta.cursor.srv))meta.cursor={srv:l.srv,id:l.id};
+  saveMeta();
   if(JSON.stringify(S)!==before&&!busyUI())render();
-  return fp(S)!==fp(R);
 }
 async function push(){
-  const body={files:{'domov.json':{content:JSON.stringify(S)}}};
-  if(CFG.gist){await gh('/gists/'+CFG.gist,{method:'PATCH',body:JSON.stringify(body)})}
-  else{const g=await gh('/gists',{method:'POST',body:JSON.stringify({description:'Domov – data',public:false,...body})});CFG.gist=g.id;saveCfg();if(!busyUI())render()}
+  const rows=outgoing(S,meta.known);
+  for(let i=0;i<rows.length;i+=CHUNK){
+    const part=rows.slice(i,i+CHUNK);
+    await rpc('push_records',{rows:part});
+    markSent(part,meta.known);saveMeta();
+  }
 }
+export const pending=()=>online()?outgoing(S,meta.known||{}).length:0;
+
 /* jen jedna synchronizace najednou; požadavky během běhu se spojí do jedné další */
 let busy=null,queued=false;
 export function sync(){
-  if(!CFG.token){status('Jen v tomto zařízení');return Promise.resolve()}
+  if(!online()){
+    status(!auth.configured?'Jen v tomto zařízení':!auth.ready?'Připojuji…':!auth.acct?'Nepřihlášeno – data jen v tomto zařízení':'Bez domácnosti – viz Nastavení');
+    return Promise.resolve();
+  }
   if(busy){queued=true;return busy}
   busy=(async()=>{
     status('Synchronizuji…');
     try{
-      const need=await pull();
-      if(need||dirty){const r=rev;await push();if(r===rev)setDirty(false)}
+      await pull();await push();
       status('Synchronizováno '+new Date().toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'}));
-    }catch(e){status('Chyba synchronizace ('+e.message+')'+(dirty?' – změny se odešlou později':''))}
+    }catch(e){const n=pending();status('Chyba synchronizace ('+e.message+')'+(n?' – změny se odešlou později':''))}
   })().finally(()=>{busy=null;if(queued){queued=false;sync()}});
   return busy;
 }
-/* odkaz pro druhé zařízení: token, gist a Client ID zakódované (ne zašifrované!) v #cfg= */
-on('link',()=>{
-  const u=location.origin+location.pathname+'#cfg='+btoa(JSON.stringify({t:CFG.token,g:CFG.gist,c:CFG.gcid||''}));
-  (navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>status('Odkaz zkopírován, pošlete ho jen soukromě'),()=>prompt('Zkopírujte odkaz:',u));
-});
-function readShareLink(){
-  if(!location.hash.startsWith('#cfg='))return;
-  try{
-    const o=JSON.parse(atob(location.hash.slice(5)));
-    if(confirm('Tento odkaz nastaví sdílení dat přes GitHub gist '+(o.g||'(nový)')+'.\nData z tohoto zařízení se budou ukládat tam.\n\nPokračujte jen tehdy, když odkaz poslal někdo z domácnosti.')){
-      setCfg({...CFG,token:o.t,gist:o.g,gcid:o.c,me:'b'});
-    }
-  }catch(e){}
-  history.replaceState(null,'',location.pathname);
-}
 
-export function startSync(){
-  readShareLink();
+/* ---------- účet (volá Nastavení) ---------- */
+export async function signIn(){
+  await client();
+  const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});
+  if(error)throw new Error(error.message);
+}
+export async function signOut(){if(sb){stopRealtime();await sb.auth.signOut()}auth.acct=null;render();sync()}
+export async function createHousehold(){await rpc('create_household');await refresh()}
+export async function invite(email){await rpc('invite',{p_email:email});await refresh()}
+export async function refresh(){const {data}=await sb.auth.getSession();await loadAccount(data.session);render();return sync()}
+
+export async function startSync(){
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
   addEventListener('online',()=>sync());
-  setInterval(()=>{if(!document.hidden&&CFG.token)sync()},60000);
-  sync();
+  setInterval(()=>{if(!document.hidden)sync()},60000);
+  if(!SUPABASE_KEY){auth.ready=true;sync();return}
+  try{
+    await client();
+    const {data}=await sb.auth.getSession();
+    if(/[?&]code=/.test(location.search))history.replaceState(null,'',location.pathname);
+    await loadAccount(data.session);
+    sb.auth.onAuthStateChange((ev,session)=>{
+      if(ev==='SIGNED_IN'||ev==='SIGNED_OUT')setTimeout(()=>loadAccount(session).then(()=>{render();sync()}).catch(e=>{auth.error=e.message;render()}),0);
+    });
+  }catch(e){auth.error=e.message}
+  auth.ready=true;
+  if(!busyUI())render();
+  if(auth.error)status('Supabase nedostupný ('+auth.error+') – data jen v tomto zařízení');
+  else sync();
 }

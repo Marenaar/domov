@@ -1,11 +1,12 @@
 /* Service worker pro Domov: offline režim a instalace na plochu.
    Vlastní soubory: nejdřív síť (ať se nová verze projeví hned), bez sítě z mezipaměti.
-   Písmo z Google Fonts: nejdřív mezipaměť.
-   API GitHubu a Googlu se nikdy neukládají. */
-const CACHE = 'domov-v2';
+   Písmo z Google Fonts a knihovna Supabase z jsDelivr (pevná verze): nejdřív mezipaměť.
+   API Supabase, GitHubu a Googlu se nikdy neukládají. */
+const CACHE = 'domov-v3';
 const SHELL = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
   'css/app.css', 'css/mobile.css',
-  'js/main.js', 'js/util.js', 'js/model.js', 'js/store.js', 'js/ui.js', 'js/sync.js', 'js/google.js', 'js/ingredients.js',
+  'js/main.js', 'js/config.js', 'js/util.js', 'js/model.js', 'js/store.js', 'js/ui.js', 'js/sync.js', 'js/records.js',
+  'js/gist.js', 'js/google.js', 'js/ingredients.js',
   'js/views/home.js', 'js/views/shop.js', 'js/views/calendar.js', 'js/views/tasks.js', 'js/views/recipes.js',
   'js/views/stores.js', 'js/views/settings.js'];
 
@@ -39,10 +40,10 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
+  if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com' || url.hostname === 'cdn.jsdelivr.net') {
     e.respondWith(
       caches.match(req).then(hit => hit || fetch(req).then(res => {
-        const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); return res;
+        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); } return res;
       }))
     );
   }
