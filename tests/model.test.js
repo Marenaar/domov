@@ -1,15 +1,16 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {normalize,makeSnap,stamp,merge,prune,fp,fromBackup,allEvents,best,TOMB} from '../js/model.js';
+import {normalize,makeSnap,stamp,merge,prune,fp,fromBackup,allEvents,best,TOMB,remember,again,findHist,HIST_MAX} from '../js/model.js';
 
-const base=()=>normalize({stores:[{id:'s1',n:'A',u:'https://a.cz'}],items:[],events:[],tasks:[],recipes:[],names:{a:'Já',b:'Ona'},updated:0});
+const base=()=>normalize({stores:[{id:'s1',n:'A',u:'https://a.cz'}],items:[],events:[],tasks:[],recipes:[],names:{a:'On',b:'Ona'},updated:0});
 
 test('normalize doplní chybějící kolekce a výchozí obchody', ()=>{
   const S=normalize({items:[{id:'x',n:'mléko'}]});
   assert.equal(S.stores.length,8);
   assert.deepEqual(S.recipes,[]);
   assert.deepEqual(S.del,{});
-  assert.equal(S.names.b,'Manželka');
+  assert.equal(S.names.b,'Osoba 2');
+  assert.deepEqual(S.hist,[]);
 });
 
 test('stamp orazítkuje jen změněné záznamy a smazané uloží jako náhrobek', ()=>{
@@ -88,4 +89,29 @@ test('best vybere nejlevnější existující obchod', ()=>{
   const st=[{id:'x'},{id:'y'}];
   assert.deepEqual(best({p:{x:30,y:20,smazany:5}},st),{id:'y',pr:20,max:30});
   assert.equal(best({p:{}},st),null);
+});
+
+test('normalize nahradí stará výchozí jména vztažená k zařízení', ()=>{
+  const S=normalize({names:{a:'Já',b:'Manželka'}});
+  assert.deepEqual(S.names,{a:'Osoba 1',b:'Osoba 2'});
+  assert.deepEqual(normalize({names:{a:'Martin',b:'Jana'}}).names,{a:'Martin',b:'Jana'});
+});
+
+test('historie: remember sjednotí stejný název a nepřepíše známé ceny prázdnými', ()=>{
+  const S=normalize(null);
+  remember(S,{n:'Mléko polotučné',q:2,p:{lidl:21.9}},100);
+  remember(S,{n:'mléko  POLOTUČNÉ',q:1,p:{}},200);
+  assert.equal(S.hist.length,1);
+  assert.equal(S.hist[0].at,200);
+  assert.deepEqual(S.hist[0].p,{lidl:21.9});
+  assert.equal(findHist(S,'Mleko polotucne').n,'mléko  POLOTUČNÉ');
+});
+
+test('historie: again vynechá, co už je na seznamu, a drží limit', ()=>{
+  const S=normalize(null);
+  for(let i=0;i<HIST_MAX+5;i++)remember(S,{n:'věc '+i,p:{}},i);
+  assert.equal(S.hist.length,HIST_MAX);
+  S.items=[{id:'x',n:'věc '+(HIST_MAX+4),done:false}];
+  const a=again(S,3);
+  assert.deepEqual(a.map(h=>h.n),['věc '+(HIST_MAX+3),'věc '+(HIST_MAX+2),'věc '+(HIST_MAX+1)]);
 });

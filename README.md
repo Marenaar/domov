@@ -10,15 +10,16 @@ Aplikace je čisté HTML + CSS + JavaScript rozdělený do ES modulů (`js/`). N
 
 ## Funkce
 
+Mazání se dá vždy vrátit tlačítkem „Vrátit“ v oznámení dole (na počítači i Ctrl+Z). Stav ukládání ukazuje štítek v záhlaví; podrobnosti případné chyby jsou v Nastavení. Na počítači fungují zkratky: `/` přidat, `1`–`5` záložky.
+
 | Sekce | Co dělá |
 |---|---|
-| **Domů** | Dlaždicová úvodní stránka: dnešní datum a události, počet věcí k nakoupení, otevřené úkoly, další událost, rychlé odkazy do obchodů. |
-| **Nákup** | Seznam položek s počtem kusů. Tlačítkem „Upravit“ se mění název, počet a ceny v jednotlivých obchodech; aplikace položku zařadí do karty obchodu, kde je nejlevnější. Počítá součet za obchod a úsporu oproti nejdražšímu obchodu. Položky bez ceny jsou v kartě „Bez ceny“. |
-| **Kalendář** | Měsíční mřížka (na telefonu se měsíc mění přejetím prstu). Události mají čas a přiřazenou osobu (já / manželka / oba), barevně odlišenou. Umí import z Google Kalendáře (jen čtení). |
-| **Úkoly** | Jednoduchý seznam s přiřazením osoby a odškrtáváním. |
+| **Domů** | Co dnes potřebujete: datum a dnešní události (s osobou), kam nakoupit (obchody s počtem položek a cenou) a otevřené úkoly, které jde rovnou odškrtnout. |
+| **Nákup** | Seznam položek s počtem kusů. Klepnutím na název se položka odškrtne, klepnutím na cenu (tužku) se otevře úprava názvu, počtu a cen v obchodech; aplikace položku zařadí do karty obchodu, kde je nejlevnější (nejvíc položek nahoře). Ceny jdou psát s čárkou. Koupené položky si aplikace pamatuje: při dalším přidání doplní minulé ceny (našeptávač) a nabízí je v sekci „Koupit znovu“. |
+| **Kalendář** | Měsíční mřížka s legendou osob (měsíc se mění šipkami, přejetím prstu nebo klávesami ←/→). Události mají čas a přiřazenou osobu, jdou upravit klepnutím na tužku. Umí import z Google Kalendáře (jen čtení). |
+| **Úkoly** | Seznam s přiřazením osoby, odškrtáváním a úpravou v dialogu. |
 | **Recepty** | Recepty se surovinami, postupem a odkazem na zdroj, oblíbené nahoře, hledání podle názvu i suroviny. Zaškrtnuté suroviny jdou jedním klepnutím na nákupní seznam: „2 vejce“ se přidá jako *vejce × 2*, „500 g mouky“ jako *mouky (500 g)*. Co už na seznamu je (i v jiném pádě, např. mouka/mouky), se nepřidá podruhé. |
-| **Obchody** | Odkazy na Albert, Lidl, Kaufland, Billa, Penny, Tesco, Rohlík.cz a Globus, plus Kupi.cz s akčními letáky. Obchody lze přidávat a mazat. |
-| **Nastavení** | Přihlášení, vlastní přezdívka, pozvání partnera, Google Client ID, záloha a obnova dat. |
+| **Nastavení** | Otevírá se ozubeným kolem v záhlaví. Přihlášení, přezdívka, pozvání partnera, seznam obchodů (přidat, smazat, odkazy, Kupi.cz), import Google kalendáře (Client ID je v „Pokročilé“), záloha a obnova dat. |
 
 ---
 
@@ -103,7 +104,7 @@ V **Nastavení → Záloha** lze stáhnout celý stav jako JSON (`domov-RRRR-MM-
 | `js/gist.js` | Jednorázové načtení dat ze starého gistu při převodu. |
 | `supabase/schema.sql` | Tabulky, pravidla přístupu (RLS) a funkce v databázi. |
 | `js/google.js` | Import z Google Kalendáře. |
-| `js/views/*.js` | Jednotlivé záložky: `home`, `shop`, `calendar`, `tasks`, `recipes`, `stores`, `settings`. |
+| `js/views/*.js` | Jednotlivé záložky: `home`, `shop`, `calendar`, `tasks`, `recipes`, `settings` (+ `stores` jako karta v Nastavení). |
 | `tests/*.test.js` | Testy (`node --test`). `sw.test.js` hlídá, že service worker ukládá všechny soubory z `js/` a `css/`. |
 | `tests/sql/` | Test databázového schématu (pravidla přístupu, pozvánky, slučování) proti obyčejnému Postgresu, spouští ho CI. |
 | `manifest.json`, `sw.js`, `icon-*.png` | PWA: instalace na plochu a offline režim. |
@@ -112,7 +113,7 @@ Konvence:
 
 - **Stav:** objekt `S` (`stores`, `items`, `events`, `tasks`, `recipes`, `names`, `del`, `g`, `updated`), konfigurace zařízení `CFG` (Client ID, `me`). Ostatní moduly čtou `S` z `store.js`, celý ho nahrazuje jen `replaceState()`.
 - **Změna dat:** upravit `S` a zavolat `save()`. To orazítkuje změněné záznamy, uloží je, překreslí a naplánuje synchronizaci.
-- **Pohled:** soubor v `js/views/` s default exportem `{id, label, icon, view, tile?}`. `view()` vrací HTML (uživatelský text vždy přes `esc()`). Tlačítka mají `data-a="akce"` a `data-i="id"`, obsluha se registruje přes `on('akce', (tlačítko, id) => …)`, formuláře přes `onSubmit('idFormuláře', fn)`.
+- **Pohled:** soubor v `js/views/` s default exportem `{id, label, icon, view, nav?}` (icon = název ikony z `js/icons.js`, `nav:false` = není ve spodní liště). `view()` vrací HTML (uživatelský text vždy přes `esc()`). Tlačítka mají `data-a="akce"` a `data-i="id"`, obsluha se registruje přes `on('akce', (tlačítko, id) => …)`, formuláře přes `onSubmit('idFormuláře', fn)`.
 - **Nový soubor** je potřeba přidat do `SHELL` v `sw.js` (hlídá to test) a při změně souborů zvýšit `CACHE`.
 - **Vzhled:** CSS proměnné v `:root`, automatický tmavý režim přes `prefers-color-scheme`.
 

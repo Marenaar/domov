@@ -1,19 +1,18 @@
-/* Mobilní a tabletový vzhled: spodní lišta, dotykové cíle, safe-area, recepty. */
+/* Mobilní a tabletový vzhled: spodní lišta, dotykové cíle, safe-area, recepty, oznámení. */
 :root{--w:760px}
 @media(min-width:900px){:root{--w:960px}}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 *{-webkit-tap-highlight-color:transparent}
 body{touch-action:manipulation}
 [hidden]{display:none!important}
-.t,.rec,.card h3{overflow-wrap:anywhere}
+.t,.rec,.card h2{overflow-wrap:anywhere}
 header{padding:calc(8px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 8px max(14px,env(safe-area-inset-left))}
 .top{max-width:var(--w)}
-#st{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:62%}
 main{max-width:var(--w);padding:14px max(14px,env(safe-area-inset-right)) calc(84px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
-/* spodní lišta na telefonu */
-nav{position:fixed;left:0;right:0;bottom:0;z-index:6;max-width:none;margin:0;gap:0;overflow:visible;background:var(--card);border-top:1px solid var(--line);padding:4px max(4px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left))}
-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;flex:1 1 0;min-width:0;min-height:50px;padding:4px 0;border:0;border-radius:10px;font-size:.64rem;overflow-wrap:normal}
-nav button .ni{font-size:1.3rem;line-height:1}
+/* spodní lišta na telefonu: 5 záložek, popisky 12px */
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;max-width:none;margin:0;gap:2px;overflow:visible;background:var(--card);border-top:1px solid var(--line);padding:4px max(6px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
+nav button{flex-direction:column;gap:2px;flex:1 1 0;min-width:0;min-height:54px;padding:4px 0;border:0;border-radius:12px;font-size:.75rem;overflow-wrap:normal}
+nav button .ni{width:24px;height:24px}
 nav button.on{color:var(--pri);background:color-mix(in srgb,var(--pri) 14%,transparent)}
 /* dotykové cíle */
 input,select,textarea{min-height:44px}
@@ -21,22 +20,18 @@ textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid v
 input[type=checkbox]{width:24px;height:24px;min-height:0;flex:none}
 .btn{min-height:44px;padding:8px 16px}
 .ghost{min-height:40px;padding:6px 12px}
-.del{min-width:40px;min-height:40px}
-.row{padding:4px 0}
-form.add{flex-wrap:wrap}
-form.add input:first-child{flex:1 1 150px}
 .day{min-height:42px}
 dialog{width:calc(100% - 24px);max-height:calc(100dvh - 24px);overflow:auto}
 dialog::backdrop{background:rgba(0,0,0,.45)}
 #rd{max-width:560px}
-.tile{min-height:130px}
 /* recepty */
 .rbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .rbar input{flex:1 1 180px}
-.rec summary{display:block;cursor:pointer;list-style:none;position:relative;padding-right:28px;min-height:44px}
+.rec summary{display:block;cursor:pointer;list-style:none;position:relative;padding-right:32px;min-height:44px}
 .rec summary::-webkit-details-marker{display:none}
-.rec summary::after{content:'▾';position:absolute;right:2px;top:6px;color:var(--mut)}
-.rec[open] summary::after{content:'▴'}
+.rec summary .chev{position:absolute;right:0;top:4px;color:var(--mut);transition:transform .2s}
+.rec[open] summary .chev{transform:rotate(180deg)}
+.rec summary .fav{fill:var(--acc);stroke:var(--acc);margin-right:4px}
 .rec summary strong{display:block;font-size:1.05rem}
 .rec summary small{display:block;color:var(--mut)}
 .rec h4{margin:14px 0 4px;font-size:.9rem;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
@@ -44,21 +39,28 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .ing{display:flex;align-items:center;gap:10px;min-height:40px;cursor:pointer}
 .racts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}
 .rec .btn{margin-top:8px}
-.rec a{color:var(--pri)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(10px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-size:.9rem;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:20;max-width:90%;text-align:center}
+/* oznámení; s tlačítkem Vrátit přijímá klepnutí */
+#toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(10px);display:flex;align-items:center;gap:14px;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-size:.9rem;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:20;width:max-content;max-width:calc(100% - 24px);box-shadow:0 6px 20px rgba(0,0,0,.18)}
 #toast.on{opacity:1;transform:translateX(-50%)}
+#toast.on.act{pointer-events:auto;padding-right:8px}
+#toast button{flex:none;font-weight:700;color:var(--bg);background:color-mix(in srgb,var(--bg) 16%,transparent);border:0;border-radius:99px;padding:8px 14px;min-height:36px;cursor:pointer}
+#toast button:focus-visible{outline-color:var(--acc)}
 .cards{display:block}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
 /* tablet a větší */
-@media(min-width:560px){.tile.big{grid-column:span 3}}
 @media(min-width:700px){
   header{padding-bottom:0}
-  nav{position:static;max-width:var(--w);margin:6px auto 0;padding:0;border:0;background:none;overflow-x:auto}
-  nav button{flex-direction:row;gap:6px;font-size:1rem;min-height:46px;border-radius:0;background:none;border-bottom:3px solid transparent}
+  .top{padding-inline:14px}
+  nav{position:static;max-width:var(--w);margin:6px auto 0;padding:0 4px;border:0;background:none;overflow-x:auto}
+  nav button{flex-direction:row;flex:0 1 auto;gap:8px;font-size:1rem;min-height:46px;padding:8px 14px;border-radius:0;background:none;border-bottom:3px solid transparent}
+  nav button .ni{width:20px;height:20px}
   nav button.on{background:none;border-bottom-color:var(--pri)}
   main{padding-bottom:28px}
   .day{aspect-ratio:auto;height:72px}
   .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;align-items:start}
   .cards .card{margin:0}
+  form.add{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"main opts btn"}
+  form.add .opts{flex-wrap:nowrap}
   #toast{bottom:24px}
 }

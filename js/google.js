@@ -1,8 +1,8 @@
 /* Import z Google Kalendáře (jen čtení) přes Google Identity Services.
    Události se ukládají pod osobu, které zařízení patří (CFG.me), do S.g[osoba]. */
-import {key,p2} from './util.js';
+import {key,p2,human} from './util.js';
 import {S,CFG,save} from './store.js';
-import {status,on} from './ui.js';
+import {toast,on,go} from './ui.js';
 import {GOOGLE_CLIENT_ID} from './config.js';
 
 /* Client ID: hodnota z Nastavení na tomto zařízení, jinak výchozí z config.js */
@@ -25,9 +25,9 @@ export function toLocal(e){
 }
 
 export async function gImport(){
-  if(!gcid()){alert('Nejdřív vyplňte Google Client ID v Nastavení.');return}
+  if(!gcid()){toast('Import kalendáře ještě není nastavený – viz Nastavení › Google kalendář');go('set');return}
   try{
-    status('Načítám Google kalendář…');
+    toast('Načítám Google kalendář…');
     const tk=await gAuth(),H={Authorization:'Bearer '+tk};
     const g=async u=>{const r=await fetch('https://www.googleapis.com/calendar/v3/'+u,{headers:H});if(!r.ok)throw new Error(r.status);return r.json()};
     const now=new Date(),a=new Date(now.getFullYear(),now.getMonth()-1,1),b=new Date(now.getFullYear(),now.getMonth()+4,1),out=[];
@@ -42,7 +42,10 @@ export async function gImport(){
       items.forEach(e=>out.push(...toLocal(e)));
     }
     S.g[CFG.me||'a']={at:Date.now(),ev:out};save();
-    status('Google načten: '+out.length+' událostí');
-  }catch(e){status('Chyba Google: '+e.message)}
+    toast('Google kalendář načten: '+out.length+' událostí');
+  }catch(e){
+    const m=String(e.message||'');
+    toast(/odmítnuto|popup_closed|access_denied/i.test(m)?'Přístup ke kalendáři nebyl povolen':/401|403/.test(m)?'Google odmítl přístup – zkuste to znovu':human(m)+' – kalendář se nenačetl');
+  }
 }
 on('gsync',()=>gImport());

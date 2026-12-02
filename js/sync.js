@@ -2,17 +2,17 @@
    Přihlášení Google účtem (Supabase Auth), data v tabulce records (viz supabase/schema.sql).
    Postup synchronizace: stáhnout novinky od posledního kurzoru → sloučit → odeslat, co je místně novější.
    Bez sítě nebo bez přihlášení aplikace funguje dál nad localStorage a změny se odešlou později. */
-import {lsJSON,lsSet} from './util.js';
+import {lsJSON,lsSet,isNet} from './util.js';
 import {S,CFG,hooks,persist,resnap,saveCfg} from './store.js';
 import {outgoing,markSent,applyRows} from './records.js';
-import {render,status,busyUI} from './ui.js';
+import {render,syncState,busyUI} from './ui.js';
 import {SUPABASE_URL,SUPABASE_KEY} from './config.js';
 
 const LIB='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/+esm';
 const PAGE=1000,CHUNK=500,OVERLAP=10000;
 
 /* acct = výsledek my_info(): {household, email, person, members, invites}; null = nepřihlášen */
-export const auth={ready:false,configured:!!SUPABASE_KEY,acct:null,error:''};
+export const auth={ready:false,configured:!!SUPABASE_KEY,acct:null,error:'',syncErr:''};
 let sb=null,channel=null,timer=null;
 
 /* stav synchronizace tohoto zařízení: domácnost, kurzor stahování a co server má */
@@ -93,17 +93,23 @@ export const pending=()=>online()?outgoing(S,meta.known||{}).length:0;
 let busy=null,queued=false;
 export function sync(){
   if(!online()){
-    status(!auth.configured?'Jen v tomto zařízení':!auth.ready?'Připojuji…':!auth.acct?'Nepřihlášeno – data jen v tomto zařízení':'Bez domácnosti – viz Nastavení');
+    if(!auth.ready)syncState('busy','Připojuji…');
+    else if(auth.error)syncState(isNet(auth.error)?'local':'err',isNet(auth.error)?'Offline':'Nesdílí se',auth.error);
+    else syncState('local',!auth.configured||!auth.acct?'Jen tady':'Bez domácnosti');
     return Promise.resolve();
   }
   if(busy){queued=true;return busy}
   busy=(async()=>{
-    status('Synchronizuji…');
+    syncState('busy','Ukládám…');
     try{
       await pull();await push();
       auth.acct=await rpc('my_info');applyNicknames();   /* partner mohl změnit přezdívku */
-      status('Synchronizováno '+new Date().toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'}));
-    }catch(e){const n=pending();status('Chyba synchronizace ('+e.message+')'+(n?' – změny se odešlou později':''))}
+      const had=auth.syncErr;auth.syncErr='';if(had&&!busyUI())render();
+      syncState('ok','Uloženo '+new Date().toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'}));
+    }catch(e){
+      const had=auth.syncErr;auth.syncErr=e.message;if(!had&&!busyUI())render();
+      syncState(isNet(e.message)?'local':'err',isNet(e.message)?'Offline':'Neodesláno',e.message);
+    }
   })().finally(()=>{busy=null;if(queued){queued=false;sync()}});
   return busy;
 }
@@ -136,6 +142,5 @@ export async function startSync(){
   }catch(e){auth.error=e.message}
   auth.ready=true;
   if(!busyUI())render();
-  if(auth.error)status('Supabase nedostupný ('+auth.error+') – data jen v tomto zařízení');
-  else sync();
+  sync();
 }
