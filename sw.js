@@ -2,8 +2,9 @@
    Vlastní soubory: nejdřív síť, vždy ověřená u serveru (ať se nová verze projeví hned), bez sítě z mezipaměti.
    Písmo z Google Fonts a knihovna Supabase z jsDelivr (pevná verze): nejdřív mezipaměť.
    API Supabase, GitHubu a Googlu se nikdy neukládají. */
-const CACHE = 'domov-v6';
-const SHELL = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
+const CACHE = 'domov-v7';
+const SHELL = ['./', 'index.html', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png',
+  'apple-touch-icon.png', 'favicon-32.png',
   'css/app.css', 'css/mobile.css',
   'js/main.js', 'js/config.js', 'js/util.js', 'js/model.js', 'js/store.js', 'js/ui.js', 'js/sync.js', 'js/records.js',
   'js/gist.js', 'js/google.js', 'js/ingredients.js', 'js/icons.js', 'js/refresh.js', 'js/changelog.js', 'CHANGELOG.md',

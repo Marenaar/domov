@@ -2,6 +2,10 @@
 
 Přehled změn aplikace Domov. Nejnovější verze je nahoře; v aplikaci je najdete v Nastavení › Co je nového.
 
+## 2.4 · 2. 12. 2026
+- Nové moderní logo: zaoblený domek s jantarovými dveřmi, ostré na ploše telefonu i v záložce prohlížeče.
+- Logo je vidět i v záhlaví aplikace vedle názvu.
+
 ## 2.3 · 2. 12. 2026
 - Tlačítko Obnovit v záhlaví: odešle a stáhne změny a načte nejnovější verzi aplikace.
 - Na telefonu stačí stáhnout stránku dolů.
