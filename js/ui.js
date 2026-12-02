@@ -41,16 +41,17 @@ export function syncState(kind,label,detail=''){
   p.title=label;
 }
 
-/* krátké oznámení dole; s funkcí undo nabídne tlačítko „Vrátit“ (i Ctrl+Z) */
+/* krátké oznámení dole; s funkcí act nabídne tlačítko (výchozí „Vrátit“, to jde i Ctrl+Z).
+   opt.label = text tlačítka, opt.ms = jak dlouho (0 = dokud se neklepne) */
 let tt,lastUndo=null;
 const hideToast=()=>{$('#toast').classList.remove('on');lastUndo=null};
-export function toast(m,undo){
-  const e=$('#toast');e.replaceChildren();
+export function toast(m,act,opt={}){
+  const e=$('#toast'),label=opt.label||'Vrátit';e.replaceChildren();
   const s=document.createElement('span');s.textContent=m;e.append(s);
-  lastUndo=undo||null;
-  if(undo){const b=document.createElement('button');b.type='button';b.textContent='Vrátit';b.onclick=()=>{const f=lastUndo;hideToast();if(f)f()};e.append(b)}
-  e.classList.toggle('act',!!undo);e.classList.add('on');
-  clearTimeout(tt);tt=setTimeout(hideToast,undo?7000:2600);
+  lastUndo=act&&label==='Vrátit'?act:null;
+  if(act){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>{hideToast();act()};e.append(b)}
+  e.classList.toggle('act',!!act);e.classList.add('on');
+  clearTimeout(tt);const ms=opt.ms??(act?7000:2600);if(ms)tt=setTimeout(hideToast,ms);
 }
 
 /* smazání záznamů s možností vrátit: záznamy se vrátí na původní místo a náhrobek se zruší */

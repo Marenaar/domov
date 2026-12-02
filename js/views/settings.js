@@ -2,7 +2,8 @@
 import {$,esc,key,human} from '../util.js';
 import {S,CFG,save,saveCfg,persist,replaceState,getSnap,resnap} from '../store.js';
 import {fromBackup,merge} from '../model.js';
-import {on,onSubmit,render,toast} from '../ui.js';
+import {on,onSubmit,render,toast,ui,busyUI} from '../ui.js';
+import {loadChangelog,parse,toHTML} from '../changelog.js';
 import {storesCard} from './stores.js';
 import {sync,pending,auth,signIn,signOut,createHousehold,invite,setNickname} from '../sync.js';
 import {readGist} from '../gist.js';
@@ -56,6 +57,14 @@ function google(){
   <p><button class="ghost" data-a="savecfg">Uložit Client ID</button></p></details></section>`;
 }
 
+/* Co je nového (z CHANGELOG.md); načte se poprvé při otevření Nastavení */
+let CL=null;
+function news(){
+  if(CL===null){CL=[];loadChangelog().then(t=>{CL=parse(t);if(ui.tab==='set'&&!busyUI())render()})}
+  if(!CL.length)return '';
+  return `<section class="card news" id="news"><h2>Co je nového <small>verze ${esc(CL[0].v)}</small></h2>${toHTML(CL,2)}${CL.length>2?`<details class="det"><summary>Starší verze</summary>${toHTML(CL.slice(2),99)}</details>`:''}</section>`;
+}
+
 function view(){
   return `<section class="card"><h2>Účet a sdílení</h2>
   ${account()}</section>
@@ -65,6 +74,7 @@ function view(){
   <section class="card"><h2>Záloha</h2><p class="btns">
   <button class="ghost" data-a="exp">Stáhnout zálohu</button>
   <label class="ghost file">Nahrát zálohu<input type="file" id="imp" accept=".json,application/json"></label></p></section>
+  ${news()}
   <p class="sum kbd">Na počítači: <kbd>/</kbd> přidat položku, <kbd>1</kbd>–<kbd>5</kbd> záložky, <kbd>←</kbd> <kbd>→</kbd> měsíc v kalendáři, <kbd>Ctrl</kbd>+<kbd>Z</kbd> vrátit smazání.</p>`;
 }
 
