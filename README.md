@@ -10,7 +10,7 @@ Aplikace je čisté HTML + CSS + JavaScript rozdělený do ES modulů (`js/`). N
 
 ## Funkce
 
-Mazání se dá vždy vrátit tlačítkem „Vrátit“ v oznámení dole (na počítači i Ctrl+Z). Stav ukládání ukazuje štítek v záhlaví; podrobnosti případné chyby jsou v Nastavení. Na počítači fungují zkratky: `/` přidat, `1`–`5` záložky. **Obnovit** (šipka v záhlaví, na telefonu i stažení stránky dolů) odešle a stáhne změny a načte nejnovější verzi aplikace; když vyjde nová verze, aplikace sama nabídne „Načíst“.
+Mazání se dá vždy vrátit tlačítkem „Vrátit“ v oznámení dole (na počítači i Ctrl+Z). Stav ukládání ukazuje štítek v záhlaví; podrobnosti případné chyby jsou v Nastavení. Na počítači fungují zkratky: `/` přidat, `1`–`5` záložky. **Obnovit** (šipka v záhlaví, na telefonu i stažení stránky dolů) odešle a stáhne změny a načte nejnovější verzi aplikace; když vyjde nová verze, aplikace sama nabídne „Načíst“. Přehled změn je v [CHANGELOG.md](CHANGELOG.md) a v aplikaci v Nastavení › Co je nového (při vydání nové verze přidejte nahoru nový oddíl `## X.Y · datum`).
 
 | Sekce | Co dělá |
 |---|---|
