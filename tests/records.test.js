@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {normalize} from '../js/model.js';
 import {outgoing,markSent,applyRows} from '../js/records.js';
 
-const st=()=>normalize({stores:[{id:'s1',n:'A',u:'https://a.cz'}],items:[{id:'i1',n:'mléko',m:100}],events:[],tasks:[],recipes:[],del:{x:50},names:{a:'Já',b:'Ona'}});
+const st=()=>normalize({stores:[{id:'s1',n:'A',u:'https://a.cz'}],items:[{id:'i1',n:'mléko',m:100}],events:[],tasks:[],recipes:[],del:{x:50},names:{a:'On',b:'Ona'}});
 
 test('outgoing: na začátku odešle vše včetně náhrobků', ()=>{
   const rows=outgoing(st(),{});
@@ -35,7 +35,7 @@ test('applyRows: novější ze serveru vyhrává, starší ne, náhrobek maže',
   assert.equal(S.del.i2,150);
   assert.equal(S.stores[0].n,'A');
   assert.equal(S.recipes[0].n,'Palačinky');
-  assert.deepEqual(S.names,{a:'Já',b:'Ona'});   // starý řádek meta:names se ignoruje, jména jsou přezdívky
+  assert.deepEqual(S.names,{a:'On',b:'Ona'});   // starý řádek meta:names se ignoruje, jména jsou přezdívky
   assert.equal(S.g.b.ev.length,1);
   assert.equal(known.i1,200);
   // co přišlo ze serveru, se neodesílá zpět; místní novější ano

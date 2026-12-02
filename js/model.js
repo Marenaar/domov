@@ -2,20 +2,24 @@
    Nesahá na DOM ani localStorage, takže ji lze testovat v Node (viz tests/). */
 
 /* synchronizované kolekce záznamů {id, m (čas poslední změny), ...} */
-export const COLS=['stores','items','events','tasks','recipes'];
+export const COLS=['stores','items','events','tasks','recipes','hist'];
 
 export const DEF={stores:[
  {id:'albert',n:'Albert',u:'https://www.albert.cz'},{id:'lidl',n:'Lidl',u:'https://www.lidl.cz'},
  {id:'kaufland',n:'Kaufland',u:'https://www.kaufland.cz'},{id:'billa',n:'Billa',u:'https://www.billa.cz'},
  {id:'penny',n:'Penny',u:'https://www.penny.cz'},{id:'tesco',n:'Tesco',u:'https://nakup.itesco.cz'},
  {id:'rohlik',n:'Rohlík.cz',u:'https://www.rohlik.cz'},{id:'globus',n:'Globus',u:'https://www.globus.cz'}],
- items:[],events:[],tasks:[],recipes:[],names:{a:'Já',b:'Manželka'},updated:0};
+ items:[],events:[],tasks:[],recipes:[],hist:[],names:{a:'Osoba 1',b:'Osoba 2'},updated:0};
+
+/* dřívější výchozí jména byla vztažená k zařízení („Já“ na jejím telefonu znamenalo jeho) – nahradí se neutrálními */
+const LEGACY={a:'Já',b:'Manželka'};
 
 /* doplní chybějící části stavu (starší zálohy, první spuštění) */
 export function normalize(S){
   S=S||structuredClone(DEF);
   COLS.forEach(c=>{if(!Array.isArray(S[c]))S[c]=c==='stores'?structuredClone(DEF.stores):[]});
   S.del=S.del||{};S.g=S.g||{};S.names={...DEF.names,...S.names};S.updated=S.updated||0;
+  ['a','b'].forEach(o=>{if(S.names[o]===LEGACY[o])S.names[o]=DEF.names[o]});
   return S;
 }
 
@@ -82,4 +86,28 @@ export function allEvents(S){
 export function best(it,stores){
   const e=Object.entries(it.p||{}).filter(([k,v])=>v>0&&stores.some(s=>s.id===k)).sort((a,b)=>a[1]-b[1]);
   return e.length?{id:e[0][0],pr:e[0][1],max:e[e.length-1][1]}:null;
+}
+
+/* ---------- historie nákupů: co jsme už kupovali a za kolik ----------
+   Záznam {id:'h-<název>', n, q, p:{obchod:cena}, at}. Jedna položka = jeden záznam podle názvu,
+   takže se oba telefony sejdou na stejném ID. Drží se nejvýš HIST_MAX naposledy použitých. */
+export const HIST_MAX=150;
+const fold=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+export const histId=n=>'h-'+fold(n).slice(0,90);
+export const findHist=(S,n)=>S.hist.find(h=>h.id===histId(n));
+
+/* zapamatuje si položku (název, počet, ceny); prázdné ceny nepřepíšou známé */
+export function remember(S,it,now=Date.now()){
+  if(!fold(it.n))return S;
+  const id=histId(it.n),h=S.hist.find(x=>x.id===id),p=it.p&&Object.keys(it.p).length?{...it.p}:(h&&h.p)||{};
+  const rec={id,n:it.n,q:it.q||1,p,at:now};
+  if(h)Object.assign(h,rec);else S.hist.push(rec);
+  if(S.hist.length>HIST_MAX)S.hist=S.hist.sort((a,b)=>b.at-a.at).slice(0,HIST_MAX);
+  return S;
+}
+
+/* návrhy „Koupit znovu“: naposledy kupované, které teď na seznamu nejsou */
+export function again(S,max=8){
+  const on=new Set(S.items.filter(i=>!i.done).map(i=>histId(i.n)));
+  return [...S.hist].filter(h=>!on.has(h.id)).sort((a,b)=>b.at-a.at).slice(0,max);
 }
