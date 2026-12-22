@@ -57,6 +57,10 @@ Lokálně spusť v kořeni repozitáře jednoduchý server, např. `python3 -m h
 5. V Supabase *Project Settings → API Keys* zkopíruj klíč **anon** (nebo *publishable*) a vlož ho do `js/config.js` jako `SUPABASE_KEY`. Tento klíč je veřejný (je vidět v každém prohlížeči), data chrání pravidla v databázi. **Klíč `service_role` / *secret* sem nikdy nedávej.**
 6. Volitelně vlož do `js/config.js` i `GOOGLE_CLIENT_ID` (pro import kalendáře), ať ho není potřeba zadávat na každém zařízení.
 
+### Aby se projekt v Supabase nepozastavil
+
+Bezplatný tarif pozastaví projekt, který má za posledních 7 dní málo dotazů do databáze. Proto [`.github/workflows/supabase-keepalive.yml`](.github/workflows/supabase-keepalive.yml) dvakrát denně pošle do databáze pár neškodných dotazů (funkce `my_email()` bez přihlášení, vrací prázdný text). Ručně: GitHub → *Actions → Supabase – udržet v provozu → Run workflow*. Když Supabase neodpovídá, běh selže a GitHub pošle e-mail. Pozastavený projekt se obnoví v Supabase tlačítkem *Restore project*.
+
 ### Propojení a převod ze starého sdílení přes Gist
 
 1. Na zařízení, které mělo nastavený GitHub token: **Nastavení → Přihlásit se přes Google → Založit domácnost**.

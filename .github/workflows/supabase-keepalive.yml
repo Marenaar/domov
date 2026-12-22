@@ -1,0 +1,40 @@
+name: Supabase – udržet v provozu
+# Supabase na bezplatném tarifu pozastaví projekt, který má za posledních 7 dní málo dotazů do databáze.
+# Podle dokumentace stačí „několik dotazů denně“, proto běží každý den, ne jednou za pár dní:
+# https://supabase.com/docs/guides/platform/free-project-pausing
+on:
+  schedule:
+    - cron: '23 5,17 * * *'   # dvakrát denně (UTC)
+  workflow_dispatch:
+  pull_request:               # úprava tohoto souboru se rovnou vyzkouší naostro
+    paths: ['.github/workflows/supabase-keepalive.yml']
+permissions:
+  contents: read
+  actions: write              # jen kvůli poslednímu kroku
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dotazy do databáze
+        # my_email() pro nepřihlášeného vrátí prázdný text: dotaz proběhne v databázi, ale žádná data nevydá.
+        # Adresa a veřejný klíč se berou z js/config.js. Když Supabase neodpoví, běh selže a GitHub pošle e-mail.
+        run: |
+          cp js/config.js "$RUNNER_TEMP/config.mjs"
+          read -r url key < <(node --input-type=module -e "
+            import { SUPABASE_URL, SUPABASE_KEY } from '$RUNNER_TEMP/config.mjs';
+            console.log(SUPABASE_URL, SUPABASE_KEY);")
+          for i in 1 2 3 4 5; do
+            curl -sS --fail-with-body --max-time 30 --retry 4 --retry-delay 15 --retry-all-errors \
+              -X POST "$url/rest/v1/rpc/my_email" \
+              -H "apikey: $key" -H 'Content-Type: application/json' -d '{}' \
+              -w ' HTTP %{http_code}\n'
+            sleep 5
+          done
+      - name: Nenechat plánovač vypnout
+        # Ve veřejném repozitáři GitHub po 60 dnech bez aktivity naplánované běhy vypne. Opětovné zapnutí tomu má předejít.
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/supabase-keepalive.yml/enable"

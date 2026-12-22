@@ -77,5 +77,11 @@ exception when others then
   if sqlerrm not like '%dva členy%' then raise; end if;
 end $$;
 
+-- Nepřihlášený smí zavolat jen neškodné my_email() (používá ho .github/workflows/supabase-keepalive.yml)
+reset role;
+select set_config('request.jwt.claims', '', false);
+set role anon;
+select pg_temp.check(public.my_email() = '', 'my_email bez přihlášení vrátí prázdný text');
+
 reset role;
 select 'VŠECHNY TESTY SCHÉMATU PROŠLY' as vysledek;
